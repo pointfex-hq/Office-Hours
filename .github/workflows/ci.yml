@@ -1,0 +1,43 @@
+name: Verify Office Hours
+on:
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Create isolated runtime files
+        run: |
+          umask 077
+          python - <<'PY'
+          from pathlib import Path
+          from secrets import token_hex
+          settings = Path(".env.example").read_text()
+          settings = settings.replace("replace_with_local_password", token_hex(24))
+          settings = settings.replace("replace_with_local_secret", token_hex(32))
+          Path(".env").write_text(settings)
+          Path(".env.postgres").write_text("".join(
+              line for line in settings.splitlines(True) if line.startswith("POSTGRES_")
+          ))
+          PY
+      - name: Build and verify a fresh database
+        run: |
+          stack=(docker compose --profile postgres --profile fullstack)
+          "${stack[@]}" config --quiet
+          "${stack[@]}" up --wait -d postgres
+          "${stack[@]}" build backend
+          manage() { "${stack[@]}" run --rm backend python manage.py "$@"; }
+          manage check
+          manage makemigrations --check --dry-run
+          manage migrate --noinput
+          manage migrate --noinput
+          manage migrate --check
+          manage test office_hours
+          "${stack[@]}" up --wait -d backend
+          curl --fail --silent --show-error "http://127.0.0.1:$(sed -n 's/^PORT=//p' .env)/health"

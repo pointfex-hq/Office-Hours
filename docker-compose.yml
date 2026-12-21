@@ -1,0 +1,42 @@
+services:
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:16-alpine
+    env_file:
+      - .env.postgres
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:?Missing POSTGRES_PORT}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    profiles: ["fullstack"]
+    build:
+      context: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file:
+      - .env
+    ports:
+      - "127.0.0.1:${PORT:?Missing PORT}:${PORT:?Missing PORT}"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import os, urllib.request;
+          url = 'http://127.0.0.1:' + os.environ['PORT'] + '/health';
+          raise SystemExit(urllib.request.urlopen(url, timeout=4).status != 200)
+      interval: 5s
+      timeout: 6s
+      retries: 15
+
+volumes:
+  pg_data: {}

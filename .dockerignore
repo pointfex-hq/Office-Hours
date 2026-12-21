@@ -1,0 +1,14 @@
+# Keep credentials, VCS history, dependencies and build outputs outside the image.
+**
+!manage.py
+!requirements.txt
+!office_hours/
+!office_hours/**/*.py
+!office_hours/*.py
+!office_hours/templates/
+!office_hours/templates/**/*.html
+!office_hours/static/
+!office_hours/static/**/*.css
+!office_hours/static/**/*.js
+**/.env*
+**/__pycache__/
