@@ -1,0 +1,142 @@
+{
+  "evidence": {
+    "format-v2": "Submit the fictional course assignment as a PDF."
+  },
+  "cases": {
+    "gmail_format": {
+      "intake": {
+        "channel": "gmail",
+        "account_id": "demo-mail",
+        "conversation_id": "thread-7",
+        "provider_message_id": "mail-42",
+        "sender_id": "student-1",
+        "recipient_ids": ["demo-mail"],
+        "received_at": "2026-12-21T04:00:00Z",
+        "text": "What file type should I submit?",
+        "flags": []
+      },
+      "review": {
+        "provider_message_id": "mail-42",
+        "inbound_id": "in-1",
+        "recipient_id": "student-1",
+        "revision": 1,
+        "evidence_ids": ["format-v2"],
+        "draft": "Hello, please submit the assignment as a PDF. Thank you.",
+        "decision": "review",
+        "reason": "review_mode",
+        "delivery": "not_sent"
+      },
+      "receipts": [
+        {"reservation_id": "demo-claim-1", "inbound_id": "in-1", "revision": 1, "delivery": "queued", "outbound_id": null},
+        {"reservation_id": "demo-claim-1", "inbound_id": "in-1", "revision": 1, "delivery": "accepted", "outbound_id": "demo-gmail-reply-1"},
+        {"reservation_id": "demo-claim-1", "inbound_id": "in-1", "revision": 1, "delivery": "delivered", "outbound_id": "demo-gmail-reply-1"}
+      ]
+    },
+    "whatsapp_format": {
+      "intake": {
+        "channel": "whatsapp",
+        "account_id": "demo-chat",
+        "conversation_id": "chat-8",
+        "provider_message_id": "chat-43",
+        "sender_id": "student-1",
+        "recipient_ids": ["demo-chat"],
+        "received_at": "2026-12-21T04:02:00Z",
+        "text": "Which file format do I use?",
+        "flags": []
+      },
+      "review": {
+        "provider_message_id": "chat-43",
+        "inbound_id": "in-3",
+        "recipient_id": "student-1",
+        "revision": 1,
+        "evidence_ids": ["format-v2"],
+        "draft": "Please submit a PDF.",
+        "decision": "review",
+        "reason": "review_mode",
+        "delivery": "not_sent"
+      },
+      "receipts": [
+        {"reservation_id": "demo-claim-3", "inbound_id": "in-3", "revision": 1, "delivery": "queued", "outbound_id": null},
+        {"reservation_id": "demo-claim-3", "inbound_id": "in-3", "revision": 1, "delivery": "unknown", "outbound_id": null}
+      ]
+    },
+    "whatsapp_extension": {
+      "intake": {
+        "channel": "whatsapp",
+        "account_id": "demo-chat",
+        "conversation_id": "chat-7",
+        "provider_message_id": "chat-42",
+        "sender_id": "student-1",
+        "recipient_ids": ["demo-chat"],
+        "received_at": "2026-12-21T04:01:00Z",
+        "text": "Can I submit late?",
+        "flags": []
+      },
+      "review": {
+        "provider_message_id": "chat-42",
+        "inbound_id": "in-2",
+        "recipient_id": "student-1",
+        "revision": 1,
+        "evidence_ids": [],
+        "draft": null,
+        "decision": "review",
+        "reason": "extension_request",
+        "delivery": "not_sent"
+      },
+      "receipts": []
+    },
+    "gmail_format_and_extension": {
+      "intake": {
+        "channel": "gmail",
+        "account_id": "demo-mail",
+        "conversation_id": "thread-9",
+        "provider_message_id": "mail-43",
+        "sender_id": "student-2",
+        "recipient_ids": ["demo-mail"],
+        "received_at": "2026-12-21T04:03:00Z",
+        "text": "What format should I use? Could I also have an extension?",
+        "flags": []
+      },
+      "review": {
+        "provider_message_id": "mail-43",
+        "inbound_id": "in-4",
+        "recipient_id": "student-2",
+        "revision": 1,
+        "evidence_ids": ["format-v2"],
+        "draft": null,
+        "decision": "review",
+        "reason": "mixed_intent",
+        "delivery": "not_sent"
+      },
+      "receipts": []
+    },
+    "whatsapp_failed": {
+      "intake": {
+        "channel": "whatsapp",
+        "account_id": "demo-chat",
+        "conversation_id": "chat-10",
+        "provider_message_id": "chat-44",
+        "sender_id": "student-3",
+        "recipient_ids": ["demo-chat"],
+        "received_at": "2026-12-21T04:04:00Z",
+        "text": "Is PDF the right format?",
+        "flags": []
+      },
+      "review": {
+        "provider_message_id": "chat-44",
+        "inbound_id": "in-5",
+        "recipient_id": "student-3",
+        "revision": 1,
+        "evidence_ids": ["format-v2"],
+        "draft": "Yes, please submit a PDF.",
+        "decision": "review",
+        "reason": "review_mode",
+        "delivery": "not_sent"
+      },
+      "receipts": [
+        {"reservation_id": "demo-claim-5", "inbound_id": "in-5", "revision": 1, "delivery": "queued", "outbound_id": null},
+        {"reservation_id": "demo-claim-5", "inbound_id": "in-5", "revision": 1, "delivery": "failed", "outbound_id": null}
+      ]
+    }
+  }
+}
