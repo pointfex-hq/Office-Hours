@@ -39,6 +39,7 @@ export async function renderKnowledge(main) {
     creating = true;
     selectedId = null;
     renderContent();
+    document.getElementById("sec-title")?.focus();
   });
 
   document.getElementById("ask-test-form").addEventListener("submit", async (e) => {
@@ -67,14 +68,18 @@ export async function renderKnowledge(main) {
 
   async function load() {
     const body = document.getElementById("knowledge-body");
+    const newBtn = document.getElementById("new-section-btn");
+    if (newBtn) newBtn.disabled = true;
     body.innerHTML = renderSkeleton(5);
     try {
       sections = await api.listKnowledge();
       if (!creating && (!selectedId || !sections.some((s) => s.id === selectedId))) {
         selectedId = sections[0]?.id || null;
       }
+      if (newBtn) newBtn.disabled = false;
       renderContent();
     } catch (err) {
+      if (newBtn) newBtn.disabled = false;
       body.innerHTML = renderError({ message: err.message });
       body.querySelector("[data-retry]")?.addEventListener("click", load);
     }

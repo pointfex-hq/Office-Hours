@@ -267,14 +267,14 @@
 }
 
 .btn--secondary {
-  background: var(--accent-blue);
-  border-color: var(--accent-blue);
+  background: var(--btn-secondary-bg);
+  border-color: var(--btn-secondary-bg);
   color: #FFFFFF;
 }
 
 .btn--moss {
-  background: var(--accent-moss);
-  border-color: var(--accent-moss);
+  background: var(--btn-moss-bg);
+  border-color: var(--btn-moss-bg);
   color: #FFFFFF;
 }
 
