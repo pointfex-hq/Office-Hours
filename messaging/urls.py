@@ -7,6 +7,11 @@ app_name = "messaging"
 
 urlpatterns = [
     path("api/intake/inbound", views.intake_inbound, name="intake-inbound"),
+    path(
+        "api/webhooks/whatsapp/<str:account_ref>",
+        views.whatsapp_webhook,
+        name="whatsapp-webhook",
+    ),
     path("api/review/<int:inbound_id>/drafts", views.review_draft, name="review-draft"),
     path("api/review/<int:inbound_id>/approve", views.review_approve, name="review-approve"),
     path("api/review/<int:inbound_id>/dismiss", views.review_dismiss, name="review-dismiss"),

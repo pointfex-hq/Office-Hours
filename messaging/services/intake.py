@@ -112,7 +112,7 @@ def persist_inbound(payload, *, account):
             )
             window_expiry = None
             if account.channel == "whatsapp":
-                window_expiry = timezone.now() + timezone.timedelta(
+                window_expiry = received_at + timezone.timedelta(
                     hours=WHATSAPP_SERVICE_WINDOW_HOURS
                 )
             Conversation.objects.filter(pk=conversation.pk).update(

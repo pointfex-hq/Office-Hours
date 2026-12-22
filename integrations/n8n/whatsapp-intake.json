@@ -1,0 +1,68 @@
+{
+  "name": "Office Hours - WhatsApp Intake (Sanitized)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp-intake",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "wa-webhook-in",
+      "name": "WhatsApp Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.DJANGO_BASE_URL}}/api/webhooks/whatsapp/{{$env.WHATSAPP_ACCOUNT_REF}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Hub-Signature-256",
+              "value": "={{$json.headers['x-hub-signature-256']}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json.body}}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "django-wa-webhook",
+      "name": "Forward to Django WhatsApp Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [520, 300]
+    }
+  ],
+  "connections": {
+    "WhatsApp Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Forward to Django WhatsApp Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 30
+  },
+  "meta": {
+    "sanitized": true,
+    "notes": "No credentials, tokens, or sample message bodies stored. Configure DJANGO_BASE_URL and WHATSAPP_ACCOUNT_REF in n8n environment; keep execution retention <= 30 days (E13)."
+  }
+}

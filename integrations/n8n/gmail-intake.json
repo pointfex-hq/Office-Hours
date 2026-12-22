@@ -1,0 +1,76 @@
+{
+  "name": "Office Hours - Gmail Intake (Sanitized)",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Gmail Test Mailbox OAuth2"
+        }
+      },
+      "id": "gmail-poll",
+      "name": "Gmail Poll Trigger",
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{$env.DJANGO_BASE_URL}}/api/intake/inbound",
+        "authentication": "headerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { channel: 'gmail', account_id: $env.GMAIL_ACCOUNT_REF, conversation_id: $json.threadId, provider_message_id: $json.id, sender_id: $json.from, recipient_ids: [$env.GMAIL_ACCOUNT_REF], received_at: $json.date, text: $json.text || '', flags: ($json.attachments && $json.attachments.length) ? ['attachment'] : [] } }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Django Gmail Intake Bearer"
+        }
+      },
+      "id": "django-gmail-intake",
+      "name": "POST to Django Intake",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [520, 300]
+    }
+  ],
+  "connections": {
+    "Gmail Poll Trigger": {
+      "main": [
+        [
+          {
+            "node": "POST to Django Intake",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 30
+  },
+  "meta": {
+    "sanitized": true,
+    "notes": "Sanitized Gmail intake workflow for B7/B8. Replace credentials in n8n UI after import."
+  }
+}

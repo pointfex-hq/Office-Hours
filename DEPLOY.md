@@ -78,6 +78,8 @@ are recorded here.
 | PORT | Gunicorn binding and local HTTP probe | Backend | Public | Yes for server |
 | N8N_DISPATCH_URL | n8n dispatch workflow endpoint for replies | Backend | Public | Optional at startup, required for live sends |
 | N8N_DISPATCH_TOKEN | Bearer token authenticating Django to n8n | Backend | Secret | Optional at startup, required for live sends |
+| WHATSAPP_APP_SECRET | Meta app secret for X-Hub-Signature-256 webhook checks (B5) | Backend | Secret | Optional at startup, required for WhatsApp webhooks |
+| WHATSAPP_VERIFY_TOKEN | Meta webhook subscription challenge token (B5) | Backend | Secret | Optional at startup, required for WhatsApp webhooks |
 | POSTGRES_USER | Local database bootstrap role | Backend (local only) | Internal | Local only |
 | POSTGRES_DB | Local database name | Backend (local only) | Internal | Local only |
 | POSTGRES_PASSWORD | Local database bootstrap password | Backend (local only) | Secret | Local only |

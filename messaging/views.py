@@ -10,11 +10,18 @@
 import json
 
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
-from django.views.decorators.http import require_POST
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods, require_POST
 
-from messaging.models import InboundMessage, OutboundReservation, ReplyDraft
-from messaging.services import approvals, dispatch
+from messaging.models import (
+    Channel,
+    ChannelAccount,
+    InboundMessage,
+    OutboundReservation,
+    ReplyDraft,
+)
+from messaging.services import approvals, dispatch, whatsapp
 from messaging.services.intake import IntakeError, intake
 
 
@@ -55,6 +62,54 @@ def intake_inbound(request):
         },
         status=201 if created else 200,
     )
+
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+def whatsapp_webhook(request, account_ref):
+    """Meta WhatsApp Cloud webhook endpoint (B5, B6, E10)."""
+    if request.method == "GET":
+        try:
+            challenge = whatsapp.verify_webhook_challenge(request.GET)
+        except whatsapp.WebhookAuthError as error:
+            return JsonResponse(
+                {"error": error.code, "detail": error.detail}, status=error.status
+            )
+        return HttpResponse(challenge, content_type="text/plain")
+
+    raw_body = request.body or b""
+    signature = request.META.get("HTTP_X_HUB_SIGNATURE_256", "")
+    try:
+        whatsapp.verify_webhook_signature(raw_body, signature)
+    except whatsapp.WebhookAuthError as error:
+        return JsonResponse(
+            {"error": error.code, "detail": error.detail}, status=error.status
+        )
+
+    account = ChannelAccount.objects.filter(
+        channel=Channel.WHATSAPP, account_ref=account_ref
+    ).first()
+    if account is None or not account.connected:
+        return JsonResponse(
+            {"error": "account_unavailable", "detail": "WhatsApp account is unavailable"},
+            status=409,
+        )
+
+    try:
+        payload = json.loads(raw_body.decode("utf-8") or "{}")
+    except ValueError:
+        return JsonResponse(
+            {"error": "invalid_webhook_payload", "detail": "Body must be JSON"},
+            status=400,
+        )
+
+    try:
+        summary = whatsapp.process_whatsapp_webhook(payload, account=account)
+    except (whatsapp.WebhookPayloadError, IntakeError) as error:
+        return JsonResponse(
+            {"error": error.code, "detail": error.detail}, status=error.status
+        )
+    return JsonResponse(summary, status=200)
 
 
 @login_required

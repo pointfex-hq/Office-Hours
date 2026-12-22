@@ -1,0 +1,125 @@
+{
+  "name": "Office Hours - WhatsApp Reply Dispatch (Sanitized)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "dispatch-reply",
+        "authentication": "headerAuth",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "Django Dispatch Bearer"
+        }
+      },
+      "id": "dispatch-trigger",
+      "name": "Django Dispatch Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.body.channel}}",
+              "operation": "equals",
+              "value2": "whatsapp"
+            }
+          ]
+        }
+      },
+      "id": "route-whatsapp",
+      "name": "Filter WhatsApp Channel",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{$json.body.account_ref}}/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { messaging_product: 'whatsapp', recipient_type: 'individual', to: $json.body.recipient_id, type: 'text', text: { body: $json.body.text } } }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "credentials": {
+        "whatsAppApi": {
+          "id": "REPLACE_WITH_CREDENTIAL_ID",
+          "name": "WhatsApp Business Cloud"
+        }
+      },
+      "id": "meta-send-reply",
+      "name": "Send WhatsApp Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [700, 260]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { outbound_id: ($json.messages && $json.messages[0] && $json.messages[0].id) ? $json.messages[0].id : '' } }}"
+      },
+      "id": "respond-outbound-id",
+      "name": "Return Outbound Provider ID",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [940, 260]
+    }
+  ],
+  "connections": {
+    "Django Dispatch Trigger": {
+      "main": [
+        [
+          {
+            "node": "Filter WhatsApp Channel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter WhatsApp Channel": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send WhatsApp Reply": {
+      "main": [
+        [
+          {
+            "node": "Return Outbound Provider ID",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveExecutionProgress": false,
+    "saveManualExecutions": false,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "executionTimeout": 30
+  },
+  "meta": {
+    "sanitized": true,
+    "notes": "24-hour WhatsApp service window is enforced by Django precheck immediately before calling this webhook (E6). Redact failed execution payloads and configure 30-day execution pruning (E13)."
+  }
+}
