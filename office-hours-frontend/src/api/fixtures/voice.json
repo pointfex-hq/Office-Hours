@@ -1,0 +1,44 @@
+{
+  "publishedVersion": 2,
+  "updatedAt": "2026-12-15T11:30:00Z",
+  "samples": [
+    "Hi Maya — please export your writeup as a single PDF and attach your .py files in a .zip archive. Best, Dr. Vance",
+    "Hello Jordan, Tuesday office hours run 2–4 PM in Gates 312, or Friday morning on Zoom. See you then, Elena",
+    "Hi Sam, yes, you have 3 late days total for problem sets. No need to email ahead unless you need more than that. Best, Dr. Vance",
+    "Hello Priya — we do not accept Google Docs links; please export to PDF before uploading. Best, Dr. Vance",
+    "Hi Alex, thanks for checking in. Stop by Gates 312 on Thursday afternoon and we can walk through problem 3 together. — Elena",
+    "Hi Chris, please keep your code archive to .py files and a short README.md. Best, Dr. Vance",
+    "Hello Taylor, I am reviewing your extension request and will follow up by tomorrow morning. — Dr. Vance",
+    "Hi Morgan — Friday remote office hours use the syllabus Zoom link from 10:00 to 11:30. Best, Elena",
+    "Hello Jamie, please do not submit .docx files; export to PDF from LaTeX or Markdown. Best, Dr. Vance",
+    "Hi Devon, thanks for flagging that. Let's discuss your midterm question in person after class. — Dr. Vance"
+  ],
+  "published": {
+    "greeting": "Hi {first_name},",
+    "typicalLength": "concise",
+    "warmth": 70,
+    "directness": 80,
+    "formality": 45,
+    "signOff": "Best,\nDr. Vance",
+    "avoidPhrases": [
+      "As an AI",
+      "Please be advised",
+      "Per my previous email",
+      "Hope this helps!"
+    ]
+  },
+  "draft": {
+    "greeting": "Hi {first_name},",
+    "typicalLength": "concise",
+    "warmth": 70,
+    "directness": 80,
+    "formality": 45,
+    "signOff": "Best,\nDr. Vance",
+    "avoidPhrases": [
+      "As an AI",
+      "Please be advised",
+      "Per my previous email",
+      "Hope this helps!"
+    ]
+  }
+}

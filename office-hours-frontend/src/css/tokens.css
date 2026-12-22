@@ -1,0 +1,52 @@
+:root {
+  /* Typography */
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Strict Type Scale: 12, 14, 16, 18, 22, 28, 40 */
+  --text-xs: 0.75rem;     /* 12px */
+  --text-sm: 0.875rem;    /* 14px */
+  --text-nav: 0.9375rem;  /* 15px */
+  --text-base: 1rem;      /* 16px */
+  --text-lg: 1.125rem;    /* 18px */
+  --text-xl: 1.375rem;    /* 22px */
+  --text-2xl: 1.75rem;    /* 28px */
+  --text-3xl: 2.5rem;     /* 40px */
+
+  /* Line Heights */
+  --leading-tight: 1.22;
+  --leading-snug: 1.4;
+  --leading-normal: 1.6;
+
+  /* Strict 4/8px Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Consistent Radii */
+  --radius-card: 10px;
+  --radius-sm: 8px;
+  --radius-pill: 999px;
+
+  /* Micro-interactions (<= 200ms) */
+  --ease-ink: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 180ms;
+
+  /* Layout */
+  --max-width: 78rem;
+  --touch-min: 44px;
+  --z-base: 1;
+  --z-sticky: 20;
+  --z-popover: 30;
+  --z-drawer: 40;
+  --z-dialog: 60;
+  --z-toast: 80;
+}

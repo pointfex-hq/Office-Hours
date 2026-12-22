@@ -1,0 +1,472 @@
+[
+  {
+    "id": "msg_01",
+    "channel": "gmail",
+    "account": "cs204-staff@university.edu",
+    "providerMessageId": "gmail_193a8f102c",
+    "conversationId": "thr_9901",
+    "subject": "PS3 file format question",
+    "sender": {
+      "contactId": "ct_gm_maya",
+      "name": "Maya Lin",
+      "address": "ml842@university.edu",
+      "maskedAddress": "ml***@university.edu"
+    },
+    "replyTo": "ml842@university.edu",
+    "replyToMismatch": false,
+    "hasAttachment": false,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-18T01:10:00Z",
+    "hoursAgo": 0.6,
+    "body": "Hi Dr. Vance, quick question on Problem Set 3: can I upload a Google Doc link for the writeup, or does it have to be a PDF?",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["submission_format"],
+      "holdReasonCode": "review_mode",
+      "holdReason": "Held because Gmail is currently in Review mode. Routine answer is ready for your approval.",
+      "evidence": [
+        {
+          "sectionId": "sec_sub_fmt",
+          "title": "Assignment Submission Format",
+          "version": 3,
+          "excerpt": "Submit all problem sets as a single PDF exported from LaTeX or Markdown... Do not submit .docx or Google Docs links."
+        }
+      ],
+      "draftBody": "Hi Maya,\n\nPlease export your writeup as a single PDF from LaTeX or Markdown — we do not accept Google Docs links or .docx files. If you have code appendices, upload them separately as a .zip archive containing only .py and README.md files.\n\nBest,\nDr. Vance",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_02",
+    "channel": "gmail",
+    "account": "cs204-staff@university.edu",
+    "providerMessageId": "gmail_193a8f104d",
+    "conversationId": "thr_9902",
+    "subject": "PS3 format + 48-hour extension request",
+    "sender": {
+      "contactId": "ct_gm_jordan",
+      "name": "Jordan Patel",
+      "address": "jp519@university.edu",
+      "maskedAddress": "jp***@university.edu"
+    },
+    "replyTo": "jp519@university.edu",
+    "replyToMismatch": false,
+    "hasAttachment": false,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-18T00:45:00Z",
+    "hoursAgo": 1.1,
+    "body": "Hello Dr. Vance, two things: (1) should the code appendix be a .zip or .tar.gz, and (2) I have two midterms on Friday, could I please have a 48-hour extension on PS3?",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["submission_format", "extension_request"],
+      "holdReasonCode": "mixed_intent",
+      "holdReason": "Held because this message also asks for an extension. Only you can decide that.",
+      "evidence": [
+        {
+          "sectionId": "sec_sub_fmt",
+          "title": "Assignment Submission Format",
+          "version": 3,
+          "excerpt": "Code appendices must be uploaded separately as a .zip archive containing only .py and README.md files."
+        },
+        {
+          "sectionId": "sec_late_policy",
+          "title": "Late Days and Extension Policy",
+          "version": 1,
+          "excerpt": "Each student has 3 total late days for the term... Extensions beyond late days require instructor approval before the deadline."
+        }
+      ],
+      "draftBody": "Hi Jordan,\n\nFor the code appendix, please upload a .zip archive containing only your .py files and a README.md.\n\nRegarding your 48-hour extension request: [Instructor decision needed — approve using late days or grant exception].\n\nBest,\nDr. Vance",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_03",
+    "channel": "whatsapp",
+    "account": "+1 (555) 014-8820",
+    "providerMessageId": "wamid.HBgLMTIzNDU2Nzg5MDEVAgARGBI1",
+    "conversationId": "wa_ct_sam",
+    "subject": null,
+    "sender": {
+      "contactId": "ct_wa_sam",
+      "name": "Samira Khan",
+      "address": "+15550192234",
+      "maskedAddress": "+1 (555) ***-2234"
+    },
+    "replyTo": null,
+    "replyToMismatch": false,
+    "hasAttachment": false,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-18T01:20:00Z",
+    "hoursAgo": 0.5,
+    "body": "Hi Professor, I got a 6/10 on Problem 2 of PS2 even though my complexity proof matches the rubric. Can you regrade it?",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["grade_dispute"],
+      "holdReasonCode": "sensitive_grade",
+      "holdReason": "Held because this is a grade dispute. Regrade requests always require instructor review.",
+      "evidence": [],
+      "draftBody": "Hi Samira — I am reviewing your Problem 2 score against the rubric and will follow up with you directly.",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_04",
+    "channel": "gmail",
+    "account": "cs204-staff@university.edu",
+    "providerMessageId": "gmail_193a8f1099",
+    "conversationId": "thr_9904",
+    "subject": "Office hours vs midterm review conflict",
+    "sender": {
+      "contactId": "ct_gm_alex",
+      "name": "Alex Rivera",
+      "address": "ar301@university.edu",
+      "maskedAddress": "ar***@university.edu"
+    },
+    "replyTo": "ar301@university.edu",
+    "replyToMismatch": false,
+    "hasAttachment": false,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-17T22:10:00Z",
+    "hoursAgo": 3.6,
+    "body": "Hi Dr. Vance, the syllabus says Friday office hours are at 10:00, but an older announcement says there are no Friday office hours. Which is right?",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["office_hours", "conflicting_evidence"],
+      "holdReasonCode": "conflicting_evidence",
+      "holdReason": "Held because the message cites conflicting schedule details. Please confirm the active rule before replying.",
+      "evidence": [
+        {
+          "sectionId": "sec_office_hours",
+          "title": "Office Hours Schedule and Location",
+          "version": 2,
+          "excerpt": "Remote drop-in slots run Fridays 10:00 to 11:30 via the course video link posted on the syllabus page."
+        }
+      ],
+      "draftBody": "Hi Alex,\n\nRemote drop-in office hours do run on Fridays from 10:00 to 11:30 via the syllabus video link (updated in v2).\n\nBest,\nDr. Vance",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_05",
+    "channel": "whatsapp",
+    "account": "+1 (555) 014-8820",
+    "providerMessageId": "wamid.HBgLMTIzNDU2Nzg5MDEVAgARGBI2",
+    "conversationId": "wa_ct_priya",
+    "subject": null,
+    "sender": {
+      "contactId": "ct_wa_priya",
+      "name": "Priya Nair",
+      "address": "+15550194412",
+      "maskedAddress": "+1 (555) ***-4412"
+    },
+    "replyTo": null,
+    "replyToMismatch": false,
+    "hasAttachment": false,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-18T00:15:00Z",
+    "hoursAgo": 1.6,
+    "body": "Can I speak with Dr. Vance directly about a personal family matter? Please don't send an automated reply.",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["human_request", "personal_circumstance"],
+      "holdReasonCode": "human_requested",
+      "holdReason": "Held because the student explicitly asked for a human instructor and mentioned a personal matter.",
+      "evidence": [],
+      "draftBody": "",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_06",
+    "channel": "whatsapp",
+    "account": "+1 (555) 014-8820",
+    "providerMessageId": "wamid.HBgLMTIzNDU2Nzg5MDEVAgARGBI3",
+    "conversationId": "wa_ct_devon",
+    "subject": null,
+    "sender": {
+      "contactId": "ct_wa_devon",
+      "name": "Devon Brooks",
+      "address": "+15550197701",
+      "maskedAddress": "+1 (555) ***-7701"
+    },
+    "replyTo": null,
+    "replyToMismatch": false,
+    "hasAttachment": true,
+    "mediaOnly": true,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-17T23:30:00Z",
+    "hoursAgo": 2.3,
+    "body": "[Media-only message: 1 image attachment, no text caption]",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["media_only"],
+      "holdReasonCode": "media_only",
+      "holdReason": "Held because this WhatsApp message contains only media with no text. Only text messages can be drafted.",
+      "evidence": [],
+      "draftBody": "",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_07",
+    "channel": "gmail",
+    "account": "cs204-staff@university.edu",
+    "providerMessageId": "gmail_193a8f1108",
+    "conversationId": "thr_9907",
+    "subject": "Question about PS3 starter code",
+    "sender": {
+      "contactId": "ct_gm_taylor",
+      "name": "Taylor Chen",
+      "address": "tc214@university.edu",
+      "maskedAddress": "tc***@university.edu"
+    },
+    "replyTo": "taylor.personal@external-mail.example",
+    "replyToMismatch": true,
+    "hasAttachment": false,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-17T20:40:00Z",
+    "hoursAgo": 5.1,
+    "body": "Hi Dr. Vance, where are the Tuesday office hours held again?",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["office_hours"],
+      "holdReasonCode": "reply_to_mismatch",
+      "holdReason": "Held because the Reply-To address differs from the sender's university address. Verify recipient before sending.",
+      "evidence": [
+        {
+          "sectionId": "sec_office_hours",
+          "title": "Office Hours Schedule and Location",
+          "version": 2,
+          "excerpt": "In-person office hours are Tuesdays and Thursdays from 14:00 to 16:00 in Gates Hall Room 312."
+        }
+      ],
+      "draftBody": "Hi Taylor,\n\nIn-person office hours are held Tuesdays and Thursdays from 14:00 to 16:00 in Gates Hall Room 312.\n\nBest,\nDr. Vance",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_08",
+    "channel": "gmail",
+    "account": "cs204-staff@university.edu",
+    "providerMessageId": "gmail_193a8f1112",
+    "conversationId": "thr_9908",
+    "subject": "Draft PDF attached for feedback",
+    "sender": {
+      "contactId": "ct_gm_morgan",
+      "name": "Morgan Lee",
+      "address": "ml903@university.edu",
+      "maskedAddress": "ml***@university.edu"
+    },
+    "replyTo": "ml903@university.edu",
+    "replyToMismatch": false,
+    "hasAttachment": true,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-17T19:00:00Z",
+    "hoursAgo": 6.8,
+    "body": "Hi Dr. Vance, I attached my draft writeup PDF. Can you confirm the file format looks right?",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["submission_format"],
+      "holdReasonCode": "has_attachment",
+      "holdReason": "Held because this email includes an attachment. Attachments are never read automatically.",
+      "evidence": [
+        {
+          "sectionId": "sec_sub_fmt",
+          "title": "Assignment Submission Format",
+          "version": 3,
+          "excerpt": "Submit all problem sets as a single PDF exported from LaTeX or Markdown."
+        }
+      ],
+      "draftBody": "Hi Morgan,\n\nProblem sets should be submitted as a single PDF exported from LaTeX or Markdown. Please check the file directly in the submission portal.\n\nBest,\nDr. Vance",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_09",
+    "channel": "gmail",
+    "account": "cs204-staff@university.edu",
+    "providerMessageId": "gmail_193a8f1125",
+    "conversationId": "thr_9909",
+    "subject": "Re: Project team submission format",
+    "sender": {
+      "contactId": "ct_gm_chris",
+      "name": "Chris Park",
+      "address": "cp410@university.edu",
+      "maskedAddress": "cp***@university.edu"
+    },
+    "replyTo": "cp410@university.edu",
+    "replyToMismatch": false,
+    "hasAttachment": false,
+    "isGroupMail": true,
+    "receivedAt": "2026-12-17T17:15:00Z",
+    "hoursAgo": 8.5,
+    "body": "Hi all (cc'ing my project partner), should we both submit the .zip or just one person?",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["submission_format"],
+      "holdReasonCode": "group_mail",
+      "holdReason": "Held because multiple recipients are on this thread (reply-all / group mail). Only one-to-one threads may auto-send.",
+      "evidence": [
+        {
+          "sectionId": "sec_sub_fmt",
+          "title": "Assignment Submission Format",
+          "version": 3,
+          "excerpt": "Code appendices must be uploaded separately as a .zip archive containing only .py and README.md files."
+        }
+      ],
+      "draftBody": "Hi Chris,\n\nPlease upload the code appendix as a .zip archive with .py and README.md files.\n\nBest,\nDr. Vance",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_10",
+    "channel": "whatsapp",
+    "account": "+1 (555) 014-8820",
+    "providerMessageId": "wamid.HBgLMTIzNDU2Nzg5MDEVAgARGBI4",
+    "conversationId": "wa_ct_jamie",
+    "subject": null,
+    "sender": {
+      "contactId": "ct_wa_jamie",
+      "name": "Jamie Ortiz",
+      "address": "+15550193310",
+      "maskedAddress": "+1 (555) ***-3310"
+    },
+    "replyTo": null,
+    "replyToMismatch": false,
+    "hasAttachment": false,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-17T02:35:00Z",
+    "hoursAgo": 23.25,
+    "body": "Quick check: how many late days do we get for the whole semester?",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["late_policy"],
+      "holdReasonCode": "window_expiring",
+      "holdReason": "Held in Review mode. Note: WhatsApp 24-hour service window closes in under 1 hour.",
+      "evidence": [
+        {
+          "sectionId": "sec_late_policy",
+          "title": "Late Days and Extension Policy",
+          "version": 1,
+          "excerpt": "Each student has 3 total late days for the term, usable in 24-hour increments on problem sets (not exams)."
+        }
+      ],
+      "draftBody": "Hi Jamie — you have 3 total late days for the term, usable in 24-hour increments on problem sets (not exams).",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_11",
+    "channel": "whatsapp",
+    "account": "+1 (555) 014-8820",
+    "providerMessageId": "wamid.HBgLMTIzNDU2Nzg5MDEVAgARGBI5",
+    "conversationId": "wa_ct_casey",
+    "subject": null,
+    "sender": {
+      "contactId": "ct_wa_casey",
+      "name": "Casey Wu",
+      "address": "+15550196608",
+      "maskedAddress": "+1 (555) ***-6608"
+    },
+    "replyTo": null,
+    "replyToMismatch": false,
+    "hasAttachment": false,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-17T00:30:00Z",
+    "hoursAgo": 25.3,
+    "body": "Hi Professor, are Thursday office hours in Gates 312?",
+    "decision": {
+      "status": "held",
+      "mode": "review",
+      "draftRevision": 1,
+      "intents": ["office_hours"],
+      "holdReasonCode": "window_expired",
+      "holdReason": "WhatsApp 24-hour service window has closed. No free-form reply can leave until the student writes again.",
+      "evidence": [
+        {
+          "sectionId": "sec_office_hours",
+          "title": "Office Hours Schedule and Location",
+          "version": 2,
+          "excerpt": "In-person office hours are Tuesdays and Thursdays from 14:00 to 16:00 in Gates Hall Room 312."
+        }
+      ],
+      "draftBody": "Hi Casey — yes, Thursday office hours are 14:00–16:00 in Gates Hall Room 312.",
+      "approval": null,
+      "staleReason": null
+    }
+  },
+  {
+    "id": "msg_12",
+    "channel": "gmail",
+    "account": "cs204-staff@university.edu",
+    "providerMessageId": "gmail_193a8f0801",
+    "conversationId": "thr_9880",
+    "subject": "Office hours Friday link",
+    "sender": {
+      "contactId": "ct_gm_noah",
+      "name": "Noah Kim",
+      "address": "nk118@university.edu",
+      "maskedAddress": "nk***@university.edu"
+    },
+    "replyTo": "nk118@university.edu",
+    "replyToMismatch": false,
+    "hasAttachment": false,
+    "isGroupMail": false,
+    "receivedAt": "2026-12-17T14:00:00Z",
+    "hoursAgo": 11.8,
+    "body": "Hi Dr. Vance, what time do Friday remote office hours start?",
+    "decision": {
+      "status": "approved",
+      "mode": "review",
+      "draftRevision": 2,
+      "intents": ["office_hours"],
+      "holdReasonCode": null,
+      "holdReason": "Approved revision 2 by Dr. Elena Vance.",
+      "evidence": [
+        {
+          "sectionId": "sec_office_hours",
+          "title": "Office Hours Schedule and Location",
+          "version": 2,
+          "excerpt": "Remote drop-in slots run Fridays 10:00 to 11:30 via the course video link."
+        }
+      ],
+      "draftBody": "Hi Noah,\n\nFriday remote office hours run from 10:00 to 11:30 via the course video link on the syllabus page.\n\nBest,\nDr. Vance",
+      "approval": {
+        "revision": 2,
+        "actor": "Dr. Elena Vance",
+        "approvedAt": "2026-12-17T14:15:00Z"
+      },
+      "staleReason": null
+    }
+  }
+]
