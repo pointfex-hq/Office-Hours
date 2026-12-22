@@ -41,9 +41,31 @@ docker compose --profile postgres --profile fullstack run --rm backend python ma
 docker compose --profile postgres --profile fullstack up -d --wait backend
 ```
 
-3. Open `http://127.0.0.1:<PORT>/health` using the port in your local configuration. Expect HTTP 200 and a ready status. A database outage returns HTTP 503. The root path has no page at this stage. Integration intake accepts `POST /api/intake/inbound` with a per-account bearer token; review and dispatch endpoints require the instructor to be signed in. Endpoint contracts live in [docs/architecture/api-contracts.md](docs/architecture/api-contracts.md).
+3. Open `http://127.0.0.1:<PORT>/health` using the port in your local configuration. Expect HTTP 200 and a ready status. A database outage returns HTTP 503. The root path opens the instructor portal. Integration intake accepts `POST /api/intake/inbound` with a per-account bearer token; review and dispatch endpoints require the instructor to be signed in. Endpoint contracts live in [docs/architecture/api-contracts.md](docs/architecture/api-contracts.md).
 4. Run the test suite before opening a PR. From the host with a Python 3.12 environment and `requirements.txt` installed, use `python manage.py test`, or run it in Compose with `docker compose --profile postgres --profile fullstack run --rm backend python manage.py test`. The suite proves the schema uniqueness rules, authenticated intake and replay behavior, delegation defaults, revision-bound approvals, atomic reservations and dispatch recovery on both channels.
 
 Use `docker compose --profile postgres --profile fullstack down` to stop the services and preserve the named database volume.
 
 See [DEPLOY.md](DEPLOY.md) for the complete verification sequence, environment contract and operations notes. Use one feature branch from current `dev` per task. PRs target `dev` for CI and Team Lead review. Production promotion belongs to the PM or DevOps.
+
+## Run the integrated demo
+
+Use a disposable local database and run the migrations in the setup above. Create a
+local account and seed fictional course material and two messages per channel.
+
+```powershell
+docker compose --profile postgres --profile fullstack run --rm backend python manage.py createsuperuser --username instructor-demo
+docker compose --profile postgres --profile fullstack run --rm backend python manage.py seed_demo instructor-demo
+```
+
+Open the root URL and sign in. Approve each supported draft and select **Simulate
+delivery**. Inspect the held extension requests, publish a DOCX rule and send a
+new fictional format question, then pause one channel to show it blocks dispatch.
+The demo uses the messaging backend’s revision, reservation and delivery records.
+WhatsApp practice messages take the same normalization and persistence path as
+provider events. The simulation uses a recording transport by default and can
+exercise the n8n HTTP adapter against a local stub.
+
+Use a fresh database when switching from the earlier review-only branch. This
+branch uses the shared messaging schema and a separate course section migration.
+It has no automatic conversion for data seeded by that separate prototype.

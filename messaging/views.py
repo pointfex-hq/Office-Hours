@@ -39,6 +39,7 @@ def _bearer_token(request):
     return ""
 
 
+@csrf_exempt
 @require_POST
 def intake_inbound(request):
     payload = _json_body(request)
@@ -115,7 +116,7 @@ def whatsapp_webhook(request, account_ref):
 @login_required
 @require_POST
 def review_draft(request, inbound_id):
-    inbound = InboundMessage.objects.filter(pk=inbound_id).first()
+    inbound = InboundMessage.objects.filter(pk=inbound_id, account__owner=request.user).first()
     if inbound is None:
         return JsonResponse({"error": "not_found"}, status=404)
     payload = _json_body(request)
@@ -132,7 +133,7 @@ def review_draft(request, inbound_id):
 
 
 def _review_action(request, inbound_id, handler, status=200):
-    inbound = InboundMessage.objects.filter(pk=inbound_id).first()
+    inbound = InboundMessage.objects.filter(pk=inbound_id, account__owner=request.user).first()
     if inbound is None:
         return JsonResponse({"error": "not_found"}, status=404)
     payload = _json_body(request) or {}
@@ -171,11 +172,13 @@ def review_takeover(request, inbound_id):
 @require_POST
 def dispatch_now(request, inbound_id):
     """Reserve and submit one approved revision through its channel."""
-    inbound = InboundMessage.objects.filter(pk=inbound_id).first()
+    inbound = InboundMessage.objects.filter(pk=inbound_id, account__owner=request.user).first()
     if inbound is None:
         return JsonResponse({"error": "not_found"}, status=404)
     payload = _json_body(request) or {}
     revision = int(payload.get("revision", 0))
+    if inbound.account.credential_ref == "local-demo":
+        return JsonResponse({"error": "use_simulation_portal"}, status=409)
     approval = approvals.active_approval(inbound, revision)
     existing = OutboundReservation.objects.filter(inbound=inbound).first()
     try:
@@ -216,7 +219,7 @@ def dispatch_now(request, inbound_id):
 @require_POST
 def dispatch_reconcile(request, reservation_id):
     """Resolve an uncertain send. Unknown outcomes freeze until this runs."""
-    reservation = OutboundReservation.objects.filter(pk=reservation_id).first()
+    reservation = OutboundReservation.objects.filter(pk=reservation_id, inbound__account__owner=request.user).first()
     if reservation is None:
         return JsonResponse({"error": "not_found"}, status=404)
     payload = _json_body(request) or {}

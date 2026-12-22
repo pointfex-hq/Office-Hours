@@ -7,6 +7,8 @@ Guarantees:
   A replay returns the existing internal inbound ID and creates no second
   draft or conversation.
 """
+from datetime import timezone as datetime_timezone
+
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -72,7 +74,7 @@ def _parse_received_at(raw):
     if parsed is None:
         raise PayloadError("received_at must be an ISO 8601 timestamp")
     if timezone.is_naive(parsed):
-        parsed = timezone.make_aware(parsed, timezone.utc)
+        parsed = timezone.make_aware(parsed, datetime_timezone.utc)
     return parsed
 
 
@@ -102,6 +104,9 @@ def persist_inbound(payload, *, account):
 
     try:
         with transaction.atomic():
+            account = ChannelAccount.objects.select_for_update().get(pk=account.pk)
+            if not account.connected:
+                raise AccountUnavailableError("Channel account is disconnected")
             contact, _ = Contact.objects.get_or_create(
                 account=account, sender_ref=sender_ref
             )
@@ -115,10 +120,11 @@ def persist_inbound(payload, *, account):
                 window_expiry = received_at + timezone.timedelta(
                     hours=WHATSAPP_SERVICE_WINDOW_HOURS
                 )
-            Conversation.objects.filter(pk=conversation.pk).update(
-                last_inbound_at=received_at,
-                service_window_expires_at=window_expiry,
-            )
+            if conversation.last_inbound_at is None or received_at >= conversation.last_inbound_at:
+                Conversation.objects.filter(pk=conversation.pk).update(
+                    last_inbound_at=received_at,
+                    service_window_expires_at=window_expiry,
+                )
             inbound = InboundMessage.objects.create(
                 channel=account.channel,
                 account=account,
@@ -130,6 +136,9 @@ def persist_inbound(payload, *, account):
                 text=str(payload["text"]),
                 flags=list(payload.get("flags", [])),
             )
+            from office_hours.knowledge import prepare_draft
+
+            prepare_draft(inbound)
             return inbound, True
     except IntegrityError:
         # Replay: the unique channel/account/provider ID constraint fired.

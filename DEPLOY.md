@@ -76,6 +76,7 @@ are recorded here.
 | DEBUG | Debug mode, disabled by default | Backend | Public | Optional |
 | CSRF_TRUSTED_ORIGINS | Additional trusted browser origins | Backend | Public | Optional |
 | PORT | Gunicorn binding and local HTTP probe | Backend | Public | Yes for server |
+| OFFICE_HOURS_DEMO_DISPATCH_URL | Loopback HTTP stub for fictional portal dispatch | Backend | Internal | Optional, local demo only |
 | N8N_DISPATCH_URL | n8n dispatch workflow endpoint for replies | Backend | Public | Optional at startup, required for live sends |
 | N8N_DISPATCH_TOKEN | Bearer token authenticating Django to n8n | Backend | Secret | Optional at startup, required for live sends |
 | WHATSAPP_APP_SECRET | Meta app secret for X-Hub-Signature-256 webhook checks (B5) | Backend | Secret | Optional at startup, required for WhatsApp webhooks |
@@ -281,3 +282,7 @@ only by the PM or DevOps. On a hold decision, record the blocker instead.
 5. **Records** — attach provider IDs with personal details removed, expected
    and actual results, dispatch counts and open issue IDs. A failed live round
    trip leaves that channel pending rather than enabled.
+
+## Local simulation
+
+Use the README demo instructions with disposable data. Keep OFFICE_HOURS_DEMO_DISPATCH_URL empty outside a local demo. With it blank the simulated portal dispatch uses an in-process recorder. The regular n8n adapter and Meta webhook settings are separate. Simulated channel accounts cannot use the live dispatch endpoint.

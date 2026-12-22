@@ -79,3 +79,8 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # dispatch fails closed with an unknown outcome when it is not configured.
 N8N_DISPATCH_URL = os.getenv("N8N_DISPATCH_URL", "")
 N8N_DISPATCH_TOKEN = os.getenv("N8N_DISPATCH_TOKEN", "")
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "inbox"
+LOGOUT_REDIRECT_URL = "login"
+OFFICE_HOURS_DEMO_DISPATCH_URL = os.getenv("OFFICE_HOURS_DEMO_DISPATCH_URL", "")
