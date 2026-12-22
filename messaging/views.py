@@ -1,0 +1,237 @@
+"""HTTP endpoints for integration intake and protected review operations.
+
+- ``POST /api/intake/inbound`` authenticates the channel workflow with a
+  bearer integration token, persists the message exactly once and only then
+  acknowledges with the internal inbound ID.
+- Review and dispatch endpoints require the instructor to be signed in
+  (FR-01). No provider credentials or message bodies appear in responses
+  beyond the drafts the owner already owns.
+"""
+import json
+
+from django.contrib.auth.decorators import login_required
+from django.http import HttpResponse, JsonResponse
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods, require_POST
+
+from messaging.models import (
+    Channel,
+    ChannelAccount,
+    InboundMessage,
+    OutboundReservation,
+    ReplyDraft,
+)
+from messaging.services import approvals, dispatch, whatsapp
+from messaging.services.intake import IntakeError, intake
+
+
+def _json_body(request):
+    try:
+        return json.loads(request.body.decode("utf-8") or "{}")
+    except ValueError:
+        return None
+
+
+def _bearer_token(request):
+    header = request.META.get("HTTP_AUTHORIZATION", "")
+    if header.lower().startswith("bearer "):
+        return header[7:].strip()
+    return ""
+
+
+@csrf_exempt
+@require_POST
+def intake_inbound(request):
+    payload = _json_body(request)
+    if payload is None:
+        return JsonResponse(
+            {"error": "invalid_payload", "detail": "Body must be JSON"}, status=400
+        )
+    try:
+        inbound, created = intake(payload, _bearer_token(request))
+    except IntakeError as error:
+        return JsonResponse(
+            {"error": error.code, "detail": error.detail}, status=error.status
+        )
+    return JsonResponse(
+        {
+            "inbound_id": inbound.pk,
+            "created": created,
+            "replayed": not created,
+            "channel": inbound.channel,
+            "conversation_id": inbound.conversation.provider_conversation_id,
+        },
+        status=201 if created else 200,
+    )
+
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
+def whatsapp_webhook(request, account_ref):
+    """Meta WhatsApp Cloud webhook endpoint (B5, B6, E10)."""
+    if request.method == "GET":
+        try:
+            challenge = whatsapp.verify_webhook_challenge(request.GET)
+        except whatsapp.WebhookAuthError as error:
+            return JsonResponse(
+                {"error": error.code, "detail": error.detail}, status=error.status
+            )
+        return HttpResponse(challenge, content_type="text/plain")
+
+    raw_body = request.body or b""
+    signature = request.META.get("HTTP_X_HUB_SIGNATURE_256", "")
+    try:
+        whatsapp.verify_webhook_signature(raw_body, signature)
+    except whatsapp.WebhookAuthError as error:
+        return JsonResponse(
+            {"error": error.code, "detail": error.detail}, status=error.status
+        )
+
+    account = ChannelAccount.objects.filter(
+        channel=Channel.WHATSAPP, account_ref=account_ref
+    ).first()
+    if account is None or not account.connected:
+        return JsonResponse(
+            {"error": "account_unavailable", "detail": "WhatsApp account is unavailable"},
+            status=409,
+        )
+
+    try:
+        payload = json.loads(raw_body.decode("utf-8") or "{}")
+    except ValueError:
+        return JsonResponse(
+            {"error": "invalid_webhook_payload", "detail": "Body must be JSON"},
+            status=400,
+        )
+
+    try:
+        summary = whatsapp.process_whatsapp_webhook(payload, account=account)
+    except (whatsapp.WebhookPayloadError, IntakeError) as error:
+        return JsonResponse(
+            {"error": error.code, "detail": error.detail}, status=error.status
+        )
+    return JsonResponse(summary, status=200)
+
+
+@login_required
+@require_POST
+def review_draft(request, inbound_id):
+    inbound = InboundMessage.objects.filter(pk=inbound_id, account__owner=request.user).first()
+    if inbound is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    payload = _json_body(request)
+    if not payload or not payload.get("body"):
+        return JsonResponse({"error": "invalid_payload"}, status=400)
+    draft = approvals.save_draft(
+        inbound,
+        body=payload["body"],
+        evidence_ids=payload.get("evidence_ids", []),
+        evidence_version=str(payload.get("evidence_version", "")),
+        actor=request.user,
+    )
+    return JsonResponse({"inbound_id": inbound.pk, "revision": draft.revision}, status=201)
+
+
+def _review_action(request, inbound_id, handler, status=200):
+    inbound = InboundMessage.objects.filter(pk=inbound_id, account__owner=request.user).first()
+    if inbound is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    payload = _json_body(request) or {}
+    try:
+        if handler is approvals.approve:
+            revision = int(payload.get("revision", 0))
+            result = handler(inbound, revision, actor=request.user)
+            detail = {"revision": result.revision, "recipient": result.recipient}
+        else:
+            result = handler(inbound, actor=request.user)
+            detail = {"cancelled_reservations": result}
+    except approvals.ReviewError as error:
+        return JsonResponse({"error": error.code}, status=400)
+    return JsonResponse({"inbound_id": inbound.pk, **detail}, status=status)
+
+
+@login_required
+@require_POST
+def review_approve(request, inbound_id):
+    return _review_action(request, inbound_id, approvals.approve)
+
+
+@login_required
+@require_POST
+def review_dismiss(request, inbound_id):
+    return _review_action(request, inbound_id, approvals.dismiss)
+
+
+@login_required
+@require_POST
+def review_takeover(request, inbound_id):
+    return _review_action(request, inbound_id, approvals.takeover)
+
+
+@login_required
+@require_POST
+def dispatch_now(request, inbound_id):
+    """Reserve and submit one approved revision through its channel."""
+    inbound = InboundMessage.objects.filter(pk=inbound_id, account__owner=request.user).first()
+    if inbound is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    payload = _json_body(request) or {}
+    revision = int(payload.get("revision", 0))
+    if inbound.account.credential_ref == "local-demo":
+        return JsonResponse({"error": "use_simulation_portal"}, status=409)
+    approval = approvals.active_approval(inbound, revision)
+    existing = OutboundReservation.objects.filter(inbound=inbound).first()
+    try:
+        if existing is not None:
+            # One claim per inbound message: re-review rebinds, never duplicates.
+            reservation = dispatch.rebind(
+                existing, revision=revision, actor=request.user, approval=approval
+            )
+        else:
+            reservation = dispatch.reserve(
+                inbound,
+                revision=revision,
+                path=OutboundReservation.Path.MANUAL,
+                actor=request.user,
+                approval=approval,
+            )
+    except dispatch.DispatchError as error:
+        return JsonResponse({"error": error.code, "detail": str(error)}, status=409)
+    try:
+        reservation = dispatch.submit(reservation)
+    except dispatch.NotDispatchable as error:
+        return JsonResponse(
+            {"error": error.code, "reason": error.reason,
+             "reservation_id": reservation.pk, "delivery": reservation.delivery},
+            status=409,
+        )
+    return JsonResponse(
+        {
+            "reservation_id": reservation.pk,
+            "revision": reservation.revision,
+            "delivery": reservation.delivery,
+            "outbound_id": reservation.outbound_provider_id or None,
+        }
+    )
+
+
+@login_required
+@require_POST
+def dispatch_reconcile(request, reservation_id):
+    """Resolve an uncertain send. Unknown outcomes freeze until this runs."""
+    reservation = OutboundReservation.objects.filter(pk=reservation_id, inbound__account__owner=request.user).first()
+    if reservation is None:
+        return JsonResponse({"error": "not_found"}, status=404)
+    payload = _json_body(request) or {}
+    try:
+        reservation = dispatch.reconcile(
+            reservation,
+            outcome=str(payload.get("outcome", "")),
+            provider_id=str(payload.get("outbound_id", "")),
+            actor=request.user,
+        )
+    except dispatch.DispatchError as error:
+        return JsonResponse({"error": error.code, "detail": str(error)}, status=409)
+    return JsonResponse(
+        {"reservation_id": reservation.pk, "delivery": reservation.delivery}
+    )

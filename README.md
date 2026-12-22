@@ -6,7 +6,7 @@ Team Argon is building a private assistant for one instructor and one course. It
 
 ## First handoffs
 
-[Kickoff and intake](https://github.com/pointfex-hq/Office-Hours/issues/1) are complete. This branch contains planning documents and synthetic examples. The Django application and local setup instructions belong to [the backend foundation](https://github.com/pointfex-hq/Office-Hours/issues/9). No running service is implied.
+[Kickoff and intake](https://github.com/pointfex-hq/Office-Hours/issues/1) are complete. The [backend foundation](https://github.com/pointfex-hq/Office-Hours/issues/9) includes a database readiness probe. Live integrations remain pending.
 
 | Lead | First work | Handoff |
 | --- | --- | --- |
@@ -23,3 +23,49 @@ Team Argon is building a private assistant for one instructor and one course. It
 - [Kickoff and demonstration plan](docs/management/kickoff.md), [service inventory](docs/management/service-inventory.md) and [project decisions](docs/management/project-decisions.md)
 
 Use fictional examples for parallel design. Keep all live credentials, contact lists, private correspondence, instructor records and evaluation keys outside this public repository.
+
+Team Argon's one-instructor pilot will support reviewed and delegated replies through Gmail and WhatsApp Business. This service provides Django 5.2 LTS on Python 3.12, Gunicorn, WhiteNoise, PostgreSQL 16, a database readiness endpoint, the inbound data service (authenticated intake with once-only persistence), the dispatch authorization service (per-channel delegation, revision-bound approvals, one durable reservation per message and a pre-dispatch recheck) and the deployment and recovery runbook in [DEPLOY.md](DEPLOY.md). Portal screens, AI drafting and the n8n channel workflows are scheduled separately.
+
+## Fresh clone
+
+Use Docker with Compose v2 and PowerShell 7. Run these commands from the application root containing this README. Docker supplies Python and pip. Allow local image downloads only within the project's zero-spend budget.
+
+1. On a new checkout, copy the template once with `Copy-Item .env.example .env`. Keep any existing local configuration. In your private local copy, replace the signing-key and database-password placeholders with separate local-only random values. Use a URL-safe database password and match it in both database fields. The container connects to the service named `postgres`.
+2. For a new checkout, create a database-only runtime file from those local settings. Keep both files private. If a database-only file already exists, check it for consistency before proceeding.
+
+```powershell
+Get-Content .env | Where-Object { $_ -match '^POSTGRES_' } | Set-Content .env.postgres -Encoding utf8NoBOM
+docker compose --profile postgres up -d --wait
+docker compose --profile postgres --profile fullstack build backend
+docker compose --profile postgres --profile fullstack run --rm backend python manage.py migrate --noinput
+docker compose --profile postgres --profile fullstack up -d --wait backend
+```
+
+3. Open `http://127.0.0.1:<PORT>/health` using the port in your local configuration. Expect HTTP 200 and a ready status. A database outage returns HTTP 503. The root path opens the instructor portal. Integration intake accepts `POST /api/intake/inbound` with a per-account bearer token; review and dispatch endpoints require the instructor to be signed in. Endpoint contracts live in [docs/architecture/api-contracts.md](docs/architecture/api-contracts.md).
+4. Run the test suite before opening a PR. From the host with a Python 3.12 environment and `requirements.txt` installed, use `python manage.py test`, or run it in Compose with `docker compose --profile postgres --profile fullstack run --rm backend python manage.py test`. The suite proves the schema uniqueness rules, authenticated intake and replay behavior, delegation defaults, revision-bound approvals, atomic reservations and dispatch recovery on both channels.
+
+Use `docker compose --profile postgres --profile fullstack down` to stop the services and preserve the named database volume.
+
+See [DEPLOY.md](DEPLOY.md) for the complete verification sequence, environment contract and operations notes. Use one feature branch from current `dev` per task. PRs target `dev` for CI and Team Lead review. Production promotion belongs to the PM or DevOps.
+
+## Run the integrated demo
+
+Use a disposable local database and run the migrations in the setup above. Create a
+local account and seed fictional course material and two messages per channel.
+
+```powershell
+docker compose --profile postgres --profile fullstack run --rm backend python manage.py createsuperuser --username instructor-demo
+docker compose --profile postgres --profile fullstack run --rm backend python manage.py seed_demo instructor-demo
+```
+
+Open the root URL and sign in. Approve each supported draft and select **Simulate
+delivery**. Inspect the held extension requests, publish a DOCX rule and send a
+new fictional format question, then pause one channel to show it blocks dispatch.
+The demo uses the messaging backend’s revision, reservation and delivery records.
+WhatsApp practice messages take the same normalization and persistence path as
+provider events. The simulation uses a recording transport by default and can
+exercise the n8n HTTP adapter against a local stub.
+
+Use a fresh database when switching from the earlier review-only branch. This
+branch uses the shared messaging schema and a separate course section migration.
+It has no automatic conversion for data seeded by that separate prototype.
