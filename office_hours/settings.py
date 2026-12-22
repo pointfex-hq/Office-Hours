@@ -73,3 +73,10 @@ STATIC_URL = "/static/"
 TIME_ZONE = "Asia/Dhaka"
 USE_TZ = True
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "inbox"
+LOGOUT_REDIRECT_URL = "login"
+N8N_SHARED_SECRET = os.getenv("N8N_SHARED_SECRET", "")
+SESSION_COOKIE_AGE = 3600
+SESSION_COOKIE_SAMESITE = "Strict"

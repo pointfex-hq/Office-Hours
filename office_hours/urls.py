@@ -20,3 +20,14 @@ def readiness(request):
 
 
 urlpatterns = [path("health", readiness, name="readiness")]
+
+from django.contrib.auth.views import LoginView, LogoutView
+from . import views
+
+urlpatterns += [
+    path("", views.inbox, name="inbox"),
+    path("login/", LoginView.as_view(template_name="login.html"), name="login"),
+    path("logout/", LogoutView.as_view(), name="logout"),
+    path("change/", views.change, name="change"),
+    path("api/intake/", views.intake, name="intake"),
+]

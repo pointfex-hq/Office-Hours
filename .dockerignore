@@ -12,3 +12,7 @@
 !office_hours/static/**/*.js
 **/.env*
 **/__pycache__/
+!office_hours/templates/*.html
+!office_hours/management/
+!office_hours/management/commands/
+!office_hours/migrations/

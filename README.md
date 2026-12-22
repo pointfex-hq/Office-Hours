@@ -24,7 +24,7 @@ Team Argon is building a private assistant for one instructor and one course. It
 
 Use fictional examples for parallel design. Keep all live credentials, contact lists, private correspondence, instructor records and evaluation keys outside this public repository.
 
-Team Argon's one-instructor pilot will support reviewed and delegated replies through Gmail and WhatsApp Business. This foundation provides Django 5.2 LTS on Python 3.12, Gunicorn, WhiteNoise, PostgreSQL 16 and a database readiness endpoint. The portal, AI and messaging workflows are scheduled separately.
+Team Argon's one-instructor pilot will support reviewed and delegated replies through Gmail and WhatsApp Business. This foundation provides Django 5.2 LTS on Python 3.12, Gunicorn, WhiteNoise, PostgreSQL 16 and a database readiness endpoint. The instructor portal includes a local simulation with fictional messages. Live channel delivery and hosted model integration are pending.
 
 ## Fresh clone
 
@@ -41,8 +41,35 @@ docker compose --profile postgres --profile fullstack run --rm backend python ma
 docker compose --profile postgres --profile fullstack up -d --wait backend
 ```
 
-3. Open `http://127.0.0.1:<PORT>/health` using the port in your local configuration. Expect HTTP 200 and a ready status. A database outage returns HTTP 503. The root path has no page at this stage.
+3. Open `http://127.0.0.1:<PORT>/health` using the port in your local configuration. Expect HTTP 200 and a ready status. A database outage returns HTTP 503. The root path opens the instructor sign-in.
 
 Use `docker compose --profile postgres --profile fullstack down` to stop the services and preserve the named database volume.
 
 See [DEPLOY.md](DEPLOY.md) for the complete verification sequence, environment contract and operations notes. Use one feature branch from current `dev` per task. PRs target `dev` for CI and Team Lead review. Production promotion belongs to the PM or DevOps.
+
+## Run the instructor demo
+
+Create a local sign-in after migrating the disposable demo database. Choose a
+password at the prompt.
+
+```powershell
+docker compose --profile postgres --profile fullstack run --rm backend python manage.py createsuperuser --username instructor-demo
+docker compose --profile postgres --profile fullstack run --rm backend python manage.py seed_demo instructor-demo
+```
+
+Open the root URL at the local port from `.env` and sign in as
+`instructor-demo`. The seed adds two routine drafts and two held requests.
+
+1. Open the Gmail draft and inspect its published PDF evidence. Save an edit,
+   choose **Approve saved draft**, then choose **Simulate delivery**.
+2. Compare the shorter WhatsApp draft. In **Try a student question**, choose
+   WhatsApp, enter `W-01` and ask “What file format? Can I submit late?”
+   Check that the portal holds the whole message.
+3. Publish a new format rule for DOCX and add “What is the report format?”
+   from `G-01` in Gmail. Inspect the DOCX draft and its new source version.
+4. Queue that draft and pause Gmail. Check that its reservation is cancelled
+   while WhatsApp stays available. Use **Take over** on a held conversation.
+
+The simulation uses local course rules and sample messages. Provider delivery,
+OAuth, webhook verification, n8n, hosted model calls and live acceptance remain
+subject to the [SRS](docs/requirements/SRS.md) and [WBS](docs/planning/WBS.md).

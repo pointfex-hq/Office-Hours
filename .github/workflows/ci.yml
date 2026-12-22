@@ -26,6 +26,8 @@ jobs:
               line for line in settings.splitlines(True) if line.startswith("POSTGRES_")
           ))
           PY
+      - name: Verify shared A13 fixtures
+        run: python -B -m unittest discover -s tests -p test_a13_fixtures.py -v
       - name: Build and verify a fresh database
         run: |
           stack=(docker compose --profile postgres --profile fullstack)

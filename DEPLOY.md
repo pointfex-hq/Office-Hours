@@ -32,6 +32,7 @@ These are server-side settings. Compose reads .env for interpolation and supplie
 | ALLOWED_HOSTS | Django permitted hostnames, comma-separated | Public | Yes |
 | DEBUG | Django debugging, disabled by default | Public | Optional |
 | CSRF_TRUSTED_ORIGINS | Django additional trusted browser origins | Public | Optional |
+| N8N_SHARED_SECRET | Django intake bearer secret | Secret | Optional for simulation. Required to enable callback intake. |
 | PORT | Gunicorn binding and local HTTP probe | Public | Yes for server |
 | POSTGRES_USER | Local database bootstrap role | Internal | Local only |
 | POSTGRES_DB | Local database name | Internal | Local only |
@@ -42,7 +43,7 @@ Django checks required configuration before serving and reports missing names. G
 
 ## 5. Database
 
-Local PostgreSQL data persists in pg_data. The planned deployment uses Neon PostgreSQL Free Tier with SSL required in the provider URL. The initial schema uses Django's bundled migrations for authentication, content types and sessions. There are no application models or seed requirements yet.
+Local PostgreSQL data persists in pg_data. The planned deployment uses Neon PostgreSQL Free Tier with SSL required in the provider URL. The initial schema uses Django's bundled migrations for authentication, content types and sessions. The portal migrations add course sections, channel policies, conversations, messages, reservations and audit history. Seed a fictional course only on a local database using the [demo instructions](README.md#run-the-instructor-demo). Run `python manage.py expire_records` as a scheduled task only after retention policy approval. The command clears aged message bodies and drafts and removes aged audit events.
 
 The migration command is `python manage.py migrate --noinput`. Use a fresh isolated Compose project with an empty volume for release verification. Run it twice and verify the second pass has no pending migrations. Use additive migrations and preserve previously applied migration files. Notify DevOps before schema changes.
 
@@ -64,11 +65,11 @@ Confirm both services report healthy. The backend probe requires HTTP 200 from /
 
 ## 7. Deployment
 
-The planned target is a single Render Free web service using the application root and Dockerfile. The image starts Gunicorn with `gunicorn office_hours.wsgi:application --bind 0.0.0.0:$PORT`. Set the Render health path to /health. DevOps must arrange a controlled migration step against the intended database before serving dependent features. The image does not run migrations automatically. Compose is for local work and CI. The current foundation has no frontend bundle or portal assets. Include static collection when adding those assets.
+The planned target is a single Render Free web service using the application root and Dockerfile. The image starts Gunicorn with `gunicorn office_hours.wsgi:application --bind 0.0.0.0:$PORT`. Set the Render health path to /health. DevOps must arrange a controlled migration step against the intended database before serving dependent features. The image does not run migrations automatically. Compose is for local work and CI. Django renders the portal with templates and embedded styles. Run static collection if packaged assets are introduced.
 
 ## 8. External services
 
-Only PostgreSQL is needed for this baseline. The intake reserves Gmail OAuth and API for threaded replies, Meta WhatsApp Business Cloud for inbound service replies, Groq Free for drafting, self-hosted n8n with persistent local SQLite for transport, and ngrok for development callbacks. Confirm free allowances, webhook ownership and data terms before integration. Keep the n8n editor private. Add each integration's actual settings to the template and this guide when implemented. Hold work on quota exhaustion. Paid fallback requires prior PM approval.
+Only PostgreSQL is needed for the local simulation. The authenticated `POST /api/intake/` endpoint accepts the normalized intake fields described in the [draft message contracts](docs/architecture/api-contracts.md). Keep the bearer secret empty for the demo. The endpoint is for trusted workflow intake. Provider verification and real dispatch remain separate work. The intake reserves Gmail OAuth and API for threaded replies, Meta WhatsApp Business Cloud for inbound service replies, Groq Free for drafting, self-hosted n8n with persistent local SQLite for transport, and ngrok for development callbacks. Confirm free allowances, webhook ownership and data terms before integration. Keep the n8n editor private. Add each integration's actual settings to the template and this guide when implemented. Hold work on quota exhaustion. Paid fallback requires prior PM approval.
 
 ## 9. Troubleshooting
 
