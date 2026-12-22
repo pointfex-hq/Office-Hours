@@ -44,6 +44,8 @@ def message_payload(account, **overrides):
         "text": "What file type should I submit?",
         "flags": [],
     }
+    if account.channel == Channel.WHATSAPP:
+        payload["received_at"] = (timezone.now() - timezone.timedelta(minutes=1)).isoformat()
     payload.update(overrides)
     return payload
 
