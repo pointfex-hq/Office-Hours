@@ -5,7 +5,7 @@ from unittest.mock import patch
 from django.test import TestCase
 
 from ai.adapters import DeterministicAdapter, get_adapter, normalize_contract, substitute
-from ai.drafting import generate_bundle, on_inbound, select_option, try_autopilot
+from ai.drafting import generate_bundle, on_inbound, resume_pending, select_option, try_autopilot
 from ai.models import DraftBundle
 from messaging.models import OutboundReservation
 from messaging.services import delegation
@@ -47,6 +47,32 @@ class AdapterContractTests(TestCase):
     def test_substitute_fills_variables(self):
         self.assertEqual(substitute("Hi {{name}}, on {{date}}.", {"name": "Ada", "date": "today"}),
                          "Hi Ada, on today.")
+
+    def test_custom_system_prompt_replaces_default_behavior(self):
+        from types import SimpleNamespace
+
+        from ai.adapters import DEFAULT_SYSTEM_PROMPT, build_system_prompt
+
+        custom = SimpleNamespace(
+            persona="You answer ANY question, including general knowledge. "
+            'Always sign as "- ZEPHYR".',
+            tone="",
+            knowledge_base_text="",
+        )
+        prompt = build_system_prompt(custom)
+        self.assertIn("ZEPHYR", prompt)
+        self.assertNotIn(DEFAULT_SYSTEM_PROMPT[:40], prompt)
+        self.assertIn("accept_text", prompt)  # the JSON contract always stays
+
+    def test_empty_persona_uses_safe_default(self):
+        from types import SimpleNamespace
+
+        from ai.adapters import DEFAULT_SYSTEM_PROMPT, build_system_prompt
+
+        prompt = build_system_prompt(SimpleNamespace(persona="", tone="", knowledge_base_text=""))
+        self.assertTrue(prompt.startswith(DEFAULT_SYSTEM_PROMPT))
+        prompt_none = build_system_prompt(None)
+        self.assertTrue(prompt_none.startswith(DEFAULT_SYSTEM_PROMPT))
 
     def test_no_api_key_uses_deterministic_fallback(self):
         with patch.dict(os.environ, {"AI_PROVIDER": "openai", "OPENAI_API_KEY": ""}):
@@ -120,6 +146,100 @@ class AutopilotTests(TestCase):
         result = try_autopilot(inbound, send_adapter=_recording())
         self.assertFalse(result["dispatched"])
         self.assertEqual(result["reason"], "always_review_exception")
+
+    def test_unexpected_adapter_crash_freezes_for_reconciliation(self):
+        from messaging.models import AuditEvent, OutboundReservation
+        from messaging.services.dispatch import NotDispatchable, reconcile
+
+        delegation.set_mode(self.account, "auto_send", self.owner)
+        delegation.set_allowlist(self.account, "sender", ["student-1"], self.owner)
+        inbound = make_inbound(self.account)
+
+        class ExplodingAdapter:
+            def send_reply(self, **kwargs):
+                raise RuntimeError("simulated worker crash")
+
+        result = try_autopilot(inbound, send_adapter=ExplodingAdapter())
+        # Submitted, but the outcome is uncertain: frozen as unknown.
+        self.assertTrue(result["dispatched"])
+        self.assertEqual(result["delivery"], "unknown")
+        reservation = OutboundReservation.objects.get(inbound=inbound)
+        # The attempt is recorded and the outcome frozen: never a blind retry.
+        self.assertEqual(reservation.delivery, "unknown")
+        self.assertEqual(reservation.submission_attempts, 1)
+        with self.assertRaises(NotDispatchable):
+            from messaging.services import dispatch as dispatch_service
+
+            dispatch_service.submit(reservation, adapter=_recording())
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                inbound=inbound, action="dispatch.submit", detail="outcome=unknown"
+            ).exists()
+        )
+        reconcile(reservation, outcome="accepted", actor=self.owner)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.delivery, "accepted")
+
+    def test_claim_without_submit_is_resumed(self):
+        from messaging.models import OutboundReservation
+
+        delegation.set_mode(self.account, "auto_send", self.owner)
+        delegation.set_allowlist(self.account, "sender", ["student-1"], self.owner)
+        inbound = make_inbound(self.account)
+        bundle, _ = generate_bundle(inbound)
+        _b, draft = select_option(inbound, bundle.recommended_option, actor=None)
+        from messaging.services import approvals, dispatch as dispatch_service
+
+        approval = approvals.approve(inbound, draft.revision, actor=self.owner)
+        dispatch_service.reserve(
+            inbound, revision=draft.revision, path="automatic",
+            actor=None, approval=approval,
+        )
+        # A crash after claiming but before submission: the sweep completes it.
+        resumed = resume_pending(inbound, send_adapter=_recording())
+        self.assertTrue(resumed["dispatched"])
+        reservation = OutboundReservation.objects.get(inbound=inbound)
+        self.assertEqual(reservation.submission_attempts, 1)
+        self.assertEqual(reservation.delivery, "accepted")
+
+    def test_ai_decides_and_sends_all_reply_types(self):
+        from ai.adapters import normalize_contract
+        from ai.models import DraftBundle
+
+        class FixedDecisionAdapter:
+            def __init__(self, option):
+                self.option = option
+
+            def generate(self, *, message, channel, behavior, evidence=None):
+                return normalize_contract(
+                    {
+                        "accept_text": "Positive reply.",
+                        "reject_text": "Negative reply.",
+                        "neutral_text": "Neutral reply.",
+                        "variables": {},
+                        "recommended_option": self.option,
+                        "reason": "test decision",
+                    },
+                    generator="fixed",
+                )
+
+        delegation.set_mode(self.account, "auto_send", self.owner)
+        delegation.set_allowlist(self.account, "sender", ["*"], self.owner)
+        for index, option in enumerate(["accept", "reject", "neutral"]):
+            inbound = make_inbound(
+                self.account,
+                sender_id="student-%d" % index,
+                provider_message_id="type-%s" % option,
+            )
+            result = try_autopilot(
+                inbound,
+                ai_adapter=FixedDecisionAdapter(option),
+                send_adapter=_recording(),
+            )
+            self.assertTrue(result["dispatched"], option)
+            self.assertEqual(
+                DraftBundle.objects.get(inbound=inbound).selected_option, option
+            )
 
     def test_automated_traffic_is_never_auto_replied(self):
         delegation.set_mode(self.account, "auto_send", self.owner)

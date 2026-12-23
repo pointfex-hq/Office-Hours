@@ -162,7 +162,12 @@ def autopilot_eligible(inbound, behavior=None):
 
 
 def try_autopilot(inbound, *, ai_adapter=None, send_adapter=None, behavior=None):
-    """Generate, select the recommended option and dispatch atomically."""
+    """Generate, select the recommended option and dispatch atomically.
+
+    The AI chooses the reply type (accept, reject or neutral) and the send
+    happens without human action. Any failure is recorded and the queued
+    claim stays recoverable instead of dying silently.
+    """
     if behavior is None:
         from accounts.models import AIBehaviorConfig
 
@@ -171,12 +176,15 @@ def try_autopilot(inbound, *, ai_adapter=None, send_adapter=None, behavior=None)
     if reason:
         AuditEvent.objects.create(inbound=inbound, action="ai.autopilot", detail=f"held={reason}")
         return {"dispatched": False, "reason": reason}
-    bundle, _created = generate_bundle(inbound, adapter=ai_adapter, behavior=behavior, force=True)
-    _bundle, draft = select_option(
-        inbound, bundle.recommended_option, variables={}, actor=None
-    )
-    approval = approvals.approve(inbound, draft.revision, actor=inbound.account.owner)
     try:
+        bundle, _created = generate_bundle(inbound, adapter=ai_adapter, behavior=behavior, force=True)
+        from ai.adapters import extract_variables
+
+        variables = extract_variables(inbound.text)
+        _bundle, draft = select_option(
+            inbound, bundle.recommended_option, variables=variables, actor=None
+        )
+        approval = approvals.approve(inbound, draft.revision, actor=inbound.account.owner)
         reservation = dispatch.reserve(
             inbound,
             revision=draft.revision,
@@ -187,13 +195,57 @@ def try_autopilot(inbound, *, ai_adapter=None, send_adapter=None, behavior=None)
         reservation = dispatch.submit(
             reservation, adapter=send_adapter or adapter_for(inbound)
         )
+    except dispatch.ReservationConflict:
+        return resume_pending(inbound, send_adapter=send_adapter)
     except dispatch.DispatchError as error:
         AuditEvent.objects.create(
             inbound=inbound, action="ai.autopilot", detail=f"held={getattr(error, 'reason', error)}"
         )
         return {"dispatched": False, "reason": getattr(error, "reason", str(error))}
+    except Exception as error:
+        # Never let an unexpected failure kill the poll loop or strand work
+        # without explanation: the claim stays queued for resume_pending.
+        AuditEvent.objects.create(
+            inbound=inbound, action="ai.autopilot", detail=f"error={type(error).__name__}: {str(error)[:120]}"
+        )
+        return {"dispatched": False, "reason": f"error:{type(error).__name__}"}
     bundle.status = DraftBundle.Status.SENT
     bundle.save(update_fields=["status", "updated_at"])
+    return {"dispatched": True, "delivery": reservation.delivery, "reservation_id": reservation.pk}
+
+
+def resume_pending(inbound, *, send_adapter=None):
+    """Complete previously claimed work that never reached submission."""
+    from messaging.models import OutboundReservation
+
+    fresh = type(inbound).objects.get(pk=inbound.pk)
+    try:
+        reservation = fresh.reservation
+    except OutboundReservation.DoesNotExist:
+        return {"dispatched": False, "reason": "no_reservation"}
+    if reservation.delivery not in (
+        OutboundReservation.Delivery.NOT_SENT,
+        OutboundReservation.Delivery.QUEUED,
+    ) or reservation.submission_attempts:
+        return {"dispatched": False, "reason": f"delivery={reservation.delivery}"}
+    try:
+        reservation = dispatch.submit(
+            reservation, adapter=send_adapter or adapter_for(inbound)
+        )
+    except dispatch.DispatchError as error:
+        AuditEvent.objects.create(
+            inbound=inbound, action="ai.autopilot", detail=f"resume_held={getattr(error, 'reason', error)}"
+        )
+        return {"dispatched": False, "reason": getattr(error, "reason", str(error))}
+    except Exception as error:
+        AuditEvent.objects.create(
+            inbound=inbound, action="ai.autopilot", detail=f"resume_error={type(error).__name__}: {str(error)[:120]}"
+        )
+        return {"dispatched": False, "reason": f"error:{type(error).__name__}"}
+    bundle = getattr(inbound, "draft_bundle", None)
+    if bundle is not None and bundle.status != DraftBundle.Status.SENT:
+        bundle.status = DraftBundle.Status.SENT
+        bundle.save(update_fields=["status", "updated_at"])
     return {"dispatched": True, "delivery": reservation.delivery, "reservation_id": reservation.pk}
 
 
@@ -208,9 +260,24 @@ def on_inbound(inbound, *, ai_adapter=None, send_adapter=None):
     """Standard post-ingestion hook: draft three options, then autopilot.
 
     Every qualified inbound message receives a structured draft bundle. When
-    the channel is in autopilot mode and safety rules pass, the recommended
-    option is reserved and dispatched atomically.
+    the channel is in autopilot mode and safety rules pass, the AI picks the
+    reply type and it is reserved and dispatched atomically. Previously
+    claimed work that never reached submission is resumed instead of being
+    duplicated.
     """
+    from messaging.models import OutboundReservation
+
+    fresh = type(inbound).objects.get(pk=inbound.pk)
+    try:
+        existing = fresh.reservation
+    except OutboundReservation.DoesNotExist:
+        existing = None
+    if existing is not None and existing.submission_attempts == 0 and existing.delivery in (
+        "not_sent",
+        "queued",
+    ):
+        result = resume_pending(inbound, send_adapter=send_adapter)
+        return {"bundle_id": existing.pk, "created": False, "autopilot": result}
     bundle, created = generate_bundle(inbound, adapter=ai_adapter)
     result = {"bundle_id": bundle.pk, "created": created, "autopilot": None}
     if inbound.account.mode == inbound.account.Mode.AUTO_SEND:

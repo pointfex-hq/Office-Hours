@@ -187,16 +187,39 @@ def extract_variables(text):
     return {"name": name, "date": date, "time": time, "reason": reason}
 
 
+DEFAULT_SYSTEM_PROMPT = (
+    "You are a careful teaching assistant drafting one-to-one replies on behalf "
+    "of an instructor. Answer only from the approved knowledge provided with each "
+    "message; when the knowledge does not cover the question, decline politely "
+    "rather than inventing facts."
+)
+JSON_CONTRACT = (
+    "Return ONLY one JSON object with keys accept_text, reject_text, "
+    "neutral_text, variables (keys name, date, time, reason), "
+    "recommended_option (accept|reject|neutral) and reason. Each text is a "
+    "polished reply using {{name}} style placeholders for variables. "
+    "accept_text agrees with the request, reject_text declines politely, "
+    "neutral_text neither agrees nor declines."
+)
+
+
+def build_system_prompt(behavior):
+    """The owner's system prompt is authoritative.
+
+    When a custom persona is set it replaces the default assistant behavior
+    entirely — the owner decides what the AI may answer and how. Only the
+    JSON output contract is always appended so the pipeline keeps working.
+    """
+    persona = (behavior.persona.strip() if behavior and behavior.persona else "")
+    return (persona or DEFAULT_SYSTEM_PROMPT) + "\n\n" + JSON_CONTRACT
+
+
 PROMPT_TEMPLATE = (
-    "You draft one-to-one replies for an instructor assistant on {channel}. "
-    "Persona: {persona} Tone: {tone}. "
-    "Approved knowledge: {knowledge}\n\n"
-    "Student message:\n\"\"\"\n{message}\n\"\"\"\n\n"
-    "Return ONLY JSON with keys accept_text, reject_text, neutral_text, variables "
-    "(keys name, date, time, reason), recommended_option (accept|reject|neutral) and reason. "
-    "Each text is a polished reply using {{{{name}}}} style placeholders for variables. "
-    "accept_text agrees with the request, reject_text declines politely, neutral_text "
-    "neither agrees nor declines. Never invent facts outside the approved knowledge."
+    "Draft one-to-one replies for the {channel} channel. "
+    "Tone: {tone}. "
+    "Reference material (use it when relevant):\n{knowledge}\n\n"
+    "Incoming message:\n\"\"\"\n{message}\n\"\"\"\n\n"
+    "Produce the three reply options now."
 )
 
 
@@ -221,17 +244,12 @@ class HttpChatAdapter:
             "User-Agent": "office-hours-ai/1.0",
         }
 
-    def _payload(self, prompt, persona="", tone=""):
-        system = (
-            "You output strict JSON only. "
-            f"Persona: {persona or 'helpful teaching assistant'}. "
-            f"Tone: {tone or 'clear and friendly'}."
-        )
+    def _payload(self, prompt, system=""):
         return json.dumps(
             {
                 "model": self._model(),
                 "messages": [
-                    {"role": "system", "content": system},
+                    {"role": "system", "content": system or build_system_prompt(None)},
                     {"role": "user", "content": prompt},
                 ],
                 "temperature": 0.4,
@@ -244,10 +262,9 @@ class HttpChatAdapter:
         if behavior is not None and behavior.knowledge_base_text:
             knowledge_parts.append(behavior.knowledge_base_text.strip())
         knowledge_parts.extend(snippet.strip() for snippet in (evidence or []) if snippet.strip())
-        knowledge = " ".join(knowledge_parts) or "none"
+        knowledge = "\n".join("- " + part for part in knowledge_parts) or "- (none provided)"
         return PROMPT_TEMPLATE.format(
             channel=channel,
-            persona=(behavior.persona if behavior else "") or "helpful teaching assistant",
             tone=(behavior.tone if behavior else "") or "clear and friendly",
             knowledge=knowledge,
             message=message,
@@ -257,11 +274,7 @@ class HttpChatAdapter:
         prompt = self.build_prompt(
             message=message, channel=channel, behavior=behavior, evidence=evidence
         )
-        payload = self._payload(
-            prompt,
-            persona=(behavior.persona if behavior else ""),
-            tone=(behavior.tone if behavior else ""),
-        )
+        payload = self._payload(prompt, system=build_system_prompt(behavior))
         request = urllib.request.Request(
             self.endpoint, data=payload, method="POST", headers=self._headers()
         )
@@ -274,7 +287,29 @@ class HttpChatAdapter:
             content = body["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as error:
             raise AIError(f"{self.name} response shape unexpected") from error
-        return normalize_contract(_extract_json(content), generator=self.name)
+        try:
+            return normalize_contract(_extract_json(content), generator=self.name)
+        except (AIError, ValueError):
+            # One strict retry before the caller falls back to the local engine.
+            retry_prompt = (
+                prompt
+                + "\n\nYour previous answer was not valid JSON. Return ONLY one JSON "
+                "object with exactly the keys accept_text, reject_text, neutral_text, "
+                "variables, recommended_option and reason."
+            )
+            retry_request = urllib.request.Request(
+                self.endpoint,
+                data=self._payload(retry_prompt, system=build_system_prompt(behavior)),
+                method="POST",
+                headers=self._headers(),
+            )
+            try:
+                with urllib.request.urlopen(retry_request, timeout=30) as response:
+                    body = json.loads(response.read().decode("utf-8"))
+                content = body["choices"][0]["message"]["content"]
+                return normalize_contract(_extract_json(content), generator=self.name)
+            except Exception as error:
+                raise AIError(f"{self.name} structured output failed: {error}") from error
 
 
 class OpenAIAdapter(HttpChatAdapter):
@@ -306,17 +341,25 @@ class GeminiAdapter:
 
     def generate(self, *, message, channel, behavior, evidence=None):
         key = os.getenv(self.key_env, "") or os.getenv("AI_API_KEY", "")
-        prompt = PROMPT_TEMPLATE.format(
-            channel=channel,
-            persona=(behavior.persona if behavior else "") or "helpful teaching assistant",
-            tone=(behavior.tone if behavior else "") or "clear and friendly",
-            knowledge=((behavior.knowledge_base_text if behavior else "") or " ".join(evidence or []) or "none"),
-            message=message,
+        prompt = HttpChatAdapter.build_prompt(
+            self, message=message, channel=channel, behavior=behavior, evidence=evidence
         )
         model = os.getenv("AI_MODEL", "") or self.default_model
         url = self.endpoint.format(model=model) + "?key=" + key
         payload = json.dumps(
-            {"contents": [{"parts": [{"text": "Output strict JSON only.\n\n" + prompt}]}]}
+            {
+                "contents": [
+                    {
+                        "parts": [
+                            {
+                                "text": build_system_prompt(behavior)
+                                + "\n\n"
+                                + prompt
+                            }
+                        ]
+                    }
+                ]
+            }
         ).encode("utf-8")
         request = urllib.request.Request(url, data=payload, method="POST",
                                          headers={"Content-Type": "application/json"})

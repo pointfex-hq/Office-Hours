@@ -261,8 +261,10 @@ def submit(reservation, *, adapter=None, body=None):
             text=body if body is not None else draft.body,
             reservation_id=claimed.pk,
         )
-    except TransportError:
-        # Uncertain outcome: freeze retries until reconciled.
+    except Exception:
+        # Any failure past this point leaves the outcome uncertain: the call
+        # may or may not have reached the provider. Freeze for reconciliation
+        # instead of risking a double send.
         claimed.delivery = OutboundReservation.Delivery.UNKNOWN
         claimed.save(update_fields=["delivery", "updated_at"])
         _audit(claimed, "dispatch.submit", detail="outcome=unknown")

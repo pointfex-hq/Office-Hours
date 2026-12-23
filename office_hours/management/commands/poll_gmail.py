@@ -85,9 +85,35 @@ class Command(BaseCommand):
                     self.poll_account(account)
                 except Exception as error:  # a poll failure must never kill the loop
                     self.stderr.write(f"[{account.account_ref}] poll failed: {error}")
+            try:
+                self.resume_stuck()
+            except Exception as error:
+                self.stderr.write(f"resume sweep failed: {error}")
             if not options.get("watch"):
                 break
             time.sleep(max(30, options["interval"]))
+
+    def resume_stuck(self):
+        """Re-attempt claimed work that never reached submission."""
+        from ai.drafting import resume_pending
+        from messaging.models import OutboundReservation
+
+        stuck = OutboundReservation.objects.filter(
+            delivery__in=["not_sent", "queued"], submission_attempts=0
+        ).select_related("inbound")[:10]
+        for reservation in stuck:
+            if reservation.hold_reason:
+                continue
+            outcome = resume_pending(reservation.inbound)
+            if outcome.get("dispatched"):
+                line = "[resume] inbound %s -> %s" % (
+                    reservation.inbound_id,
+                    outcome.get("delivery"),
+                )
+                self.stdout.write(line)
+                self.stdout.flush()
+                self.stderr.write(line)
+                self.stderr.flush()
 
     def poll_account(self, account):
         from ai.drafting import on_inbound
