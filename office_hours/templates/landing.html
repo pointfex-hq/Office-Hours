@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% block title %}Personal AI Work Clone{% endblock %}
+{% block page_id %}landing{% endblock %}
+{% block main_class %}{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="container hero-grid">
+    <div class="fade-up">
+      <span class="eyebrow">WhatsApp Business and Gmail automation</span>
+      <h1>Your personal AI work clone for every student reply.</h1>
+      <p class="lead">
+        Office Hours reads inbound WhatsApp and Gmail questions, drafts three polished
+        reply options backed by your approved course material, and sends the one you
+        approve — or handles routine traffic on autopilot. You stay in control of
+        every word that leaves your name.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="{% url 'register' %}">Get started</a>
+        <a class="btn btn-secondary" href="{% url 'login' %}">Login</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat"><strong>3</strong><span class="muted">reply options per message</span></div>
+        <div class="hero-stat"><strong>24h</strong><span class="muted">service-window guard</span></div>
+        <div class="hero-stat"><strong>1</strong><span class="muted">send per inbound, guaranteed</span></div>
+      </div>
+    </div>
+    <div class="hero-visual fade-up fade-up-2" aria-hidden="true">
+      <div class="chat-row"><div class="bubble">Hi, what file type should I submit for the team report?</div></div>
+      <div class="chat-row"><div class="bubble out">Please submit the team report as one PDF.</div></div>
+      <div class="option-mini"><strong>Accept</strong>Yes — submit as one PDF, as published in the course brief.</div>
+      <div class="option-mini"><strong>Neutral</strong>I noted your question and will confirm the details before committing.</div>
+      <div class="option-mini"><strong>Reject</strong>I cannot confirm that request; please reach out to the instructor.</div>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="features">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Features</span>
+      <h2>Everything between the question and the reply.</h2>
+      <p class="muted">Built for one instructor, one course and two channels — without exposing a single credential.</p>
+    </div>
+    <div class="grid-4">
+      <article class="card card-hover">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h10M4 19h7"/><path d="M17 15l3 3-3 3"/></svg></div>
+        <h3>Auto-generated automation scripts</h3>
+        <p class="muted">Connect WhatsApp or Gmail and the platform compiles your webhook configuration and callback URLs automatically.</p>
+      </article>
+      <article class="card card-hover">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="16" rx="2"/><rect x="14" y="4" width="7" height="16" rx="2"/></svg></div>
+        <h3>3-option AI replies</h3>
+        <p class="muted">Accept, reject and neutral drafts for every message, with a recommended option and the reasoning behind it.</p>
+      </article>
+      <article class="card card-hover">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h9"/><circle cx="18" cy="17" r="3"/></svg></div>
+        <h3>Editable variables</h3>
+        <p class="muted">Names, dates and reasons are extracted as fields you can edit — the live preview updates before anything is sent.</p>
+      </article>
+      <article class="card card-hover">
+        <div class="feature-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+        <h3>Autopilot mode</h3>
+        <p class="muted">Enable per channel when you trust the rules. Exceptions, human requests and expired windows always hold for review.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="how-it-works">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">How it works</span>
+      <h2>Live in four steps.</h2>
+    </div>
+    <div class="steps">
+      <article class="card step">
+        <h3>Create account</h3>
+        <p class="muted">Register with your email. Passwords are hashed with bcrypt; sessions are JWT.</p>
+      </article>
+      <article class="card step">
+        <h3>Choose package</h3>
+        <p class="muted">Pick Starter, Pro or Business. Your package sets channel limits and features.</p>
+      </article>
+      <article class="card step">
+        <h3>Connect channels</h3>
+        <p class="muted">Guided onboarding walks you through WhatsApp Cloud and Gmail credentials, then compiles your automation script.</p>
+      </article>
+      <article class="card step">
+        <h3>Go autopilot</h3>
+        <p class="muted">Review the first replies yourself, then switch eligible traffic to autopilot when you are ready.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="section section-alt" id="pricing">
+  <div class="container">
+    <div class="section-head">
+      <span class="eyebrow">Pricing</span>
+      <h2>Simple tiers that scale with your workload.</h2>
+    </div>
+    <div class="grid-3">
+      <article class="card card-hover price-card">
+        <h3>Starter</h3>
+        <p class="muted">For a single course getting started.</p>
+        <div class="price-amount">$0 <span>/ pilot</span></div>
+        <ul class="feature-list">
+          <li>1 channel connection</li>
+          <li>3-option AI replies</li>
+          <li>Review mode and audit log</li>
+        </ul>
+        <button class="btn btn-secondary btn-block" type="button" data-pricing-select="starter">Select package</button>
+      </article>
+      <article class="card card-hover price-card is-featured">
+        <span class="price-badge">Most popular</span>
+        <h3>Pro</h3>
+        <p class="muted">Both channels with autopilot controls.</p>
+        <div class="price-amount">$29 <span>/ month</span></div>
+        <ul class="feature-list">
+          <li>2 channel connections</li>
+          <li>Autopilot mode per channel</li>
+          <li>Editable variables and style guides</li>
+          <li>Priority delivery receipts</li>
+        </ul>
+        <button class="btn btn-primary btn-block" type="button" data-pricing-select="pro">Select package</button>
+      </article>
+      <article class="card card-hover price-card">
+        <h3>Business</h3>
+        <p class="muted">For teams handling multiple courses.</p>
+        <div class="price-amount">$79 <span>/ month</span></div>
+        <ul class="feature-list">
+          <li>Up to 6 channel connections</li>
+          <li>Team reviewer roles</li>
+          <li>Retention controls</li>
+          <li>Operations handover support</li>
+        </ul>
+        <button class="btn btn-secondary btn-block" type="button" data-pricing-select="business">Select package</button>
+      </article>
+    </div>
+  </div>
+</section>
+{% endblock %}

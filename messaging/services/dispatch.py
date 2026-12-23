@@ -234,9 +234,21 @@ def recheck(reservation):
     return locked
 
 
+def _default_adapter(account):
+    """Live-ready default: n8n transport when configured, provider API else."""
+    from django.conf import settings as django_settings
+
+    if getattr(django_settings, "N8N_DISPATCH_URL", ""):
+        return N8nAdapter()
+    from messaging.providers import build_adapter
+
+    return build_adapter(account)
+
+
 def submit(reservation, *, adapter=None, body=None):
     """Recheck, submit once and record the outcome durably."""
-    adapter = adapter or N8nAdapter()
+    if adapter is None:
+        adapter = _default_adapter(reservation.inbound.account)
     claimed, reason = _prepare(reservation, claim=True)
     if reason:
         raise NotDispatchable(reason)

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_id %}dashboard{% endblock %}
+{% block content %}
+<section class="app-shell" data-dashboard>
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>Owner dashboard</h1>
+        <p class="muted">Connection health, channel modes and activity at a glance.</p>
+      </div>
+      <div class="hero-actions" style="margin:0">
+        <a class="btn btn-primary" href="{% url 'dashboard-inbox' %}">Open review queue</a>
+        <a class="btn btn-secondary" href="{% url 'onboarding' %}">Manage connections</a>
+      </div>
+    </div>
+
+    <h2 style="font-size:1.15rem">Overview</h2>
+    <div class="overview-bar" data-overview-bar>
+      <div class="card"><p class="muted">Loading channel status…</p></div>
+    </div>
+
+    <h2 style="font-size:1.15rem">Today</h2>
+    <div class="stat-row">
+      <div class="card stat"><div class="stat-value" data-stat-pending>0</div><div class="stat-label">Awaiting review</div></div>
+      <div class="card stat"><div class="stat-value" data-stat-queued>0</div><div class="stat-label">Queued to send</div></div>
+      <div class="card stat"><div class="stat-value" data-stat-delivered>0</div><div class="stat-label">Accepted / delivered</div></div>
+      <div class="card stat"><div class="stat-value" data-stat-held>0</div><div class="stat-label">Held by rules</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2 style="margin:0;font-size:1.15rem">Recent activity</h2>
+        <a class="btn btn-small btn-ghost" href="{% url 'dashboard-settings' %}">AI behavior settings</a>
+      </div>
+      <div class="panel-body">
+        <div class="log-list" data-audit-log>
+          <p class="muted">Loading activity…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

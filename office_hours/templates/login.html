@@ -1,3 +1,28 @@
 {% extends "base.html" %}
-{% block content %}<div class="login panel"><small>PRIVATE WORKSPACE</small><h1>Instructor sign in</h1>
-<form method="post">{% csrf_token %}{{ form.as_p }}<button>Open my inbox</button></form></div>{% endblock %}
+{% block title %}Login{% endblock %}
+{% block page_id %}login{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card fade-up">
+    <div class="card">
+      <h1 style="font-size:1.9rem">Welcome back</h1>
+      <p class="muted">Sign in to your review desk.</p>
+      <div data-form-alert></div>
+      <form class="form-grid" data-auth-form novalidate>
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" type="email" id="email" name="email" autocomplete="email" required>
+          <div class="field-error" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input class="input" type="password" id="password" name="password" autocomplete="current-password" required>
+          <div class="field-error" aria-live="polite"></div>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+      </form>
+      <p class="auth-alt">New to Office Hours? <a href="{% url 'register' %}">Create an account</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

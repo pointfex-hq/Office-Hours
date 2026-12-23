@@ -1,0 +1,104 @@
+"""Portal page tests: every screen renders and is properly guarded."""
+import json
+
+from django.test import Client, TestCase
+
+
+def post(client, url, payload):
+    return client.post(url, data=json.dumps(payload), content_type="application/json")
+
+
+class PortalPageTests(TestCase):
+    def setUp(self):
+        self.client = Client()
+        self.auth = Client()
+        post(self.auth, "/api/auth/register",
+             {"name": "Owner", "email": "owner@example.edu", "password": "strong-password-1"})
+
+    def test_public_pages_render(self):
+        for url in ("/", "/login", "/register"):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 200, url)
+
+    def test_landing_contains_pricing_and_cta(self):
+        body = self.client.get("/").content.decode("utf-8")
+        self.assertIn("Get started", body)
+        self.assertIn("Starter", body)
+        self.assertIn("Pro", body)
+        self.assertIn("Business", body)
+        self.assertIn("How it works", body)
+
+    def test_app_pages_require_sign_in(self):
+        for url in ("/dashboard", "/dashboard/inbox", "/dashboard/settings",
+                    "/packages", "/onboarding"):
+            response = self.client.get(url)
+            self.assertEqual(response.status_code, 302, url)
+            self.assertIn("/login", response["Location"])
+
+    def test_app_pages_render_for_signed_in_user(self):
+        self.auth.get("/dashboard")
+        for url in ("/packages", "/onboarding", "/dashboard", "/dashboard/inbox",
+                    "/dashboard/settings"):
+            response = self.auth.get(url)
+            self.assertEqual(response.status_code, 200, url)
+
+    def test_settings_page_wires_behavior_and_sections(self):
+        body = self.auth.get("/dashboard/settings").content.decode("utf-8")
+        for marker in ("data-behavior-form", "data-section-form", "data-account-summary",
+                       "data-section-list"):
+            self.assertIn(marker, body)
+
+    def test_behavior_save_round_trip(self):
+        response = post(self.auth, "/api/ai-behavior/save", {
+            "persona": "Concise teaching assistant",
+            "tone": "warm and formal",
+            "knowledge_base_text": "Reports are submitted as one PDF.",
+            "allowlist": {"senders": ["student-1"], "topics": ["format"]},
+            "exception_rules": ["extension_request"],
+        })
+        self.assertEqual(response.status_code, 200)
+        data = self.auth.get("/api/ai-behavior").json()
+        self.assertEqual(data["tone"], "warm and formal")
+        self.assertEqual(data["allowlist"]["senders"], ["student-1"])
+        self.assertEqual(data["exception_rules"], ["extension_request"])
+
+    def test_section_lifecycle_updates_knowledge_version(self):
+        saved = post(self.auth, "/api/sections/save", {
+            "topic": "format", "title": "Format", "body": "Submit one PDF."
+        }).json()
+        published = post(self.auth, f"/api/sections/{saved['id']}/transition",
+                         {"action": "publish"}).json()
+        self.assertEqual(published["state"], "published")
+        retired = post(self.auth, f"/api/sections/{saved['id']}/transition",
+                       {"action": "retire"}).json()
+        self.assertEqual(retired["state"], "retired")
+
+    def test_connection_create_returns_automation_script(self):
+        response = post(self.auth, "/api/connections/create", {
+            "channel": "whatsapp",
+            "account_id": "demo-chat",
+            "credentials": {"access_token": "sandbox-token", "verify_token": "verify-me"},
+        })
+        self.assertEqual(response.status_code, 201)
+        body = response.json()
+        self.assertEqual(body["connection"]["connection_status"], "connected")
+        script = body["automation_script"]
+        self.assertIn("callback_url", script["webhook"])
+        self.assertIn("/api/webhooks/whatsapp/demo-chat", script["webhook"]["callback_url"])
+        self.assertEqual(script["dispatch"]["mode"], "review")
+        # Provider secrets never leave the server; only the one-time intake token is shown.
+        self.assertNotIn("sandbox-token", json.dumps(script))
+        listing = self.auth.get("/api/connections").json()
+        self.assertEqual(len(listing["connections"]), 1)
+        self.assertNotIn("sandbox-token", json.dumps(listing))
+
+    def test_mode_and_pause_controls(self):
+        account_id = post(self.auth, "/api/connections/create", {
+            "channel": "gmail", "account_id": "instructor@example.edu", "credentials": {},
+        }).json()["connection"]["id"]
+        mode = post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "auto_send"}).json()
+        self.assertEqual(mode["connection"]["mode"], "auto_send")
+        paused = post(self.auth, f"/api/connections/{account_id}/pause", {"paused": True}).json()
+        self.assertTrue(paused["connection"]["is_paused"])
+        disconnected = post(self.auth, f"/api/connections/{account_id}/disconnect", {}).json()
+        self.assertFalse(disconnected["connection"]["is_connected"])

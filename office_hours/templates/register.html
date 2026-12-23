@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block page_id %}register{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-card fade-up">
+    <div class="card">
+      <h1 style="font-size:1.9rem">Create your account</h1>
+      <p class="muted">Start your pilot in minutes. No card required.</p>
+      <div data-form-alert></div>
+      <form class="form-grid" data-auth-form novalidate>
+        <div class="field">
+          <label for="name">Your name</label>
+          <input class="input" type="text" id="name" name="name" autocomplete="name" required>
+          <div class="field-error" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input class="input" type="email" id="email" name="email" autocomplete="email" required>
+          <div class="field-error" aria-live="polite"></div>
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input class="input" type="password" id="password" name="password" autocomplete="new-password" required>
+          <div class="hint">At least 10 characters. Hashed with bcrypt, never stored in plain text.</div>
+          <div class="field-error" aria-live="polite"></div>
+        </div>
+        <button class="btn btn-primary btn-block" type="submit">Create account</button>
+      </form>
+      <p class="auth-alt">Already registered? <a href="{% url 'login' %}">Sign in</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

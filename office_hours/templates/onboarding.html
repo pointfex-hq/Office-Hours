@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Channel onboarding{% endblock %}
+{% block page_id %}onboarding{% endblock %}
+{% block content %}
+<section class="section app-shell" data-onboarding>
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Step 3 of 4</span>
+        <h1>Connect your channels</h1>
+        <p class="muted">Follow the guided setup for each provider. Credentials are stored encrypted and never displayed again.</p>
+      </div>
+      <a class="btn btn-secondary" href="{% url 'dashboard' %}">Skip to dashboard</a>
+    </div>
+
+    <div class="wizard-tabs" role="tablist" aria-label="Channel setup">
+      <button class="wizard-tab is-active" role="tab" aria-selected="true" data-wizard-tab="whatsapp">WhatsApp Business Cloud</button>
+      <button class="wizard-tab" role="tab" aria-selected="false" data-wizard-tab="gmail">Gmail API / OAuth</button>
+    </div>
+
+    <!-- WhatsApp panel -->
+    <div data-wizard-panel="whatsapp">
+      <div class="grid-2">
+        <article class="card card-pad-lg">
+          <h2 style="font-size:1.35rem">Guided tutorial</h2>
+          <div class="tutorial-step">
+            <span class="step-index">Step 1</span>
+            <h3>Create a Meta App</h3>
+            <p class="muted">In developers.facebook.com, create a business-type app and add the <strong>WhatsApp</strong> product. This gives you the Business Account ID and a test phone number.</p>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 2</span>
+            <h3>Copy your identifiers</h3>
+            <p class="muted">From the WhatsApp Getting Started panel, collect the <strong>Phone Number ID</strong> (this is your account ID below) and the <strong>Business Account ID</strong>.</p>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 3</span>
+            <h3>Create a permanent access token</h3>
+            <p class="muted">In Meta Business settings, create a system user token with <code>whatsapp_business_messaging</code> permission and no expiry.</p>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 4</span>
+            <h3>Register the webhook callback</h3>
+            <p class="muted">In the App Dashboard under WhatsApp → Configuration, paste the callback URL and verify token, then subscribe to the <strong>messages</strong> field.</p>
+            <div class="copy-field">
+              <code data-callback-url></code>
+              <button class="btn btn-small btn-secondary" type="button" data-copy="[data-callback-url]">Copy</button>
+            </div>
+            <div class="copy-field">
+              <code>Verify token: the value you enter as WHATSAPP_VERIFY_TOKEN on the server</code>
+            </div>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 5</span>
+            <h3>Copy the App Secret</h3>
+            <p class="muted">App Settings → Basic → App Secret. It signs every webhook call with <code>X-Hub-Signature-256</code>; unsigned calls are rejected with 403.</p>
+          </div>
+        </article>
+
+        <div>
+          <article class="card card-pad-lg">
+            <div class="status-strip">
+              <strong>Credentials</strong>
+              <span data-conn-status class="badge badge-neutral">pending</span>
+            </div>
+            <form class="form-grid" data-credential-form="whatsapp">
+              <div class="field">
+                <label for="wa-account">Phone Number ID (account ID)</label>
+                <input class="input" id="wa-account" data-account-ref placeholder="1234567890">
+              </div>
+              <div class="field">
+                <label for="wa-token">Permanent access token</label>
+                <div class="input-group">
+                  <input class="input" id="wa-token" type="password" data-cred-field="access_token" autocomplete="off">
+                  <button class="reveal-btn" type="button" data-reveal="wa-token">Show</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="wa-verify">Verify token</label>
+                <div class="input-group">
+                  <input class="input" id="wa-verify" type="password" data-cred-field="verify_token" autocomplete="off">
+                  <button class="reveal-btn" type="button" data-reveal="wa-verify">Show</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="wa-secret">App secret</label>
+                <div class="input-group">
+                  <input class="input" id="wa-secret" type="password" data-cred-field="app_secret" autocomplete="off">
+                  <button class="reveal-btn" type="button" data-reveal="wa-secret">Show</button>
+                </div>
+              </div>
+              <div class="action-bar">
+                <button class="btn btn-primary" type="submit" data-save-credentials>Save credentials</button>
+                <button class="btn btn-secondary" type="button" data-test-connection>Test connection</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card card-pad-lg" style="margin-top:18px" data-script-panel="whatsapp" hidden>
+            <div class="status-strip">
+              <strong>Auto-generated automation script</strong>
+              <span class="badge badge-success">ready</span>
+              <button class="btn btn-small btn-secondary" type="button" data-copy="[data-script-panel='whatsapp'] [data-script-code]">Copy JSON</button>
+            </div>
+            <pre class="code-block" data-script-code></pre>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gmail panel -->
+    <div data-wizard-panel="gmail" hidden>
+      <div class="grid-2">
+        <article class="card card-pad-lg">
+          <h2 style="font-size:1.35rem">Guided tutorial</h2>
+          <div class="tutorial-step">
+            <span class="step-index">Step 1</span>
+            <h3>Create a Google Cloud project</h3>
+            <p class="muted">In console.cloud.google.com, create a project and enable the <strong>Gmail API</strong>.</p>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 2</span>
+            <h3>Create an OAuth client</h3>
+            <p class="muted">APIs & Services → Credentials → Create OAuth client ID (Web application). Copy the <strong>Client ID</strong> and <strong>Client Secret</strong>.</p>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 3</span>
+            <h3>Authorize the mailbox</h3>
+            <p class="muted">Run the consent flow with the <code>gmail.modify</code> scope for the authorized address, then copy the <strong>Refresh Token</strong>.</p>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 4</span>
+            <h3>Register the push endpoint</h3>
+            <p class="muted">Register the callback below as the Pub/Sub push endpoint for the mailbox, or poll it with the sync endpoint.</p>
+            <div class="copy-field">
+              <code data-callback-url-gmail></code>
+              <button class="btn btn-small btn-secondary" type="button" data-copy="[data-callback-url-gmail]">Copy</button>
+            </div>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 5</span>
+            <h3>Threaded replies</h3>
+            <p class="muted">Replies are sent with <code>In-Reply-To</code> and <code>References</code> headers so they stay in the original thread.</p>
+          </div>
+        </article>
+
+        <div>
+          <article class="card card-pad-lg">
+            <div class="status-strip">
+              <strong>Credentials</strong>
+              <span data-conn-status class="badge badge-neutral">pending</span>
+            </div>
+            <form class="form-grid" data-credential-form="gmail">
+              <div class="field">
+                <label for="gm-account">Authorized email address</label>
+                <input class="input" id="gm-account" type="email" data-account-ref placeholder="instructor@example.edu">
+              </div>
+              <div class="field">
+                <label for="gm-client-id">OAuth client ID</label>
+                <input class="input" id="gm-client-id" data-cred-field="client_id" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="gm-client-secret">OAuth client secret</label>
+                <div class="input-group">
+                  <input class="input" id="gm-client-secret" type="password" data-cred-field="client_secret" autocomplete="off">
+                  <button class="reveal-btn" type="button" data-reveal="gm-client-secret">Show</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="gm-refresh">Refresh token</label>
+                <div class="input-group">
+                  <input class="input" id="gm-refresh" type="password" data-cred-field="refresh_token" autocomplete="off">
+                  <button class="reveal-btn" type="button" data-reveal="gm-refresh">Show</button>
+                </div>
+              </div>
+              <div class="action-bar">
+                <button class="btn btn-primary" type="submit" data-save-credentials>Save credentials</button>
+                <button class="btn btn-secondary" type="button" data-test-connection>Test connection</button>
+              </div>
+            </form>
+          </article>
+
+          <article class="card card-pad-lg" style="margin-top:18px" data-script-panel="gmail" hidden>
+            <div class="status-strip">
+              <strong>Auto-generated automation script</strong>
+              <span class="badge badge-success">ready</span>
+              <button class="btn btn-small btn-secondary" type="button" data-copy="[data-script-panel='gmail'] [data-script-code]">Copy JSON</button>
+            </div>
+            <pre class="code-block" data-script-code></pre>
+          </article>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:26px">
+      <div class="alert alert-info">
+        Provider secrets are encrypted at rest and redacted from every log. Outbound sends stay in DRY_RUN mode until you disable it in the deployment environment.
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

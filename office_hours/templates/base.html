@@ -1,7 +1,76 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Office Hours · Instructor desk</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#f5f5ef;color:#19352f;font:16px/1.55 system-ui,sans-serif}header{background:#103d35;color:white}nav,main{width:min(1100px,92%);margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}nav{padding:15px 0}nav strong{font: bold 24px Georgia}nav a{color:white}main{padding:34px 0}h1,h2{font:normal clamp(32px,5vw,48px)/1.12 Georgia;margin:.3em 0}h2{font-size:26px}h3,p{margin:.5em 0}small,summary{font-size:14px;font-weight:600}summary{cursor:pointer}article,details,.panel{background:white;padding:22px;border:1px solid #d5dfd8;border-radius:14px;margin:16px 0;overflow-wrap:anywhere;min-width:0}details[open]>summary{margin-bottom:18px}.grid{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:28px}.grid>*{min-width:0}button,input,select,textarea{font:inherit;padding:10px;border-radius:7px;border:1px solid #95aba3;background:white;color:inherit;max-width:100%}input:not([type=checkbox]),select,textarea{width:100%;margin:4px 0 12px}button{background:#146052;color:white;font-size:14px;font-weight:600;cursor:pointer;margin:3px 0;padding:11px 14px}button:hover{background:#103d35}.alt{background:white;color:#16493d}button:disabled{opacity:.55;cursor:default}label{display:block;font-weight:600;font-size:14px}textarea{resize:vertical;font-weight:400}a{color:#12574e}blockquote{margin:16px 0;background:#f4f6f3;padding:14px;border-left:3px solid #84ada0;white-space:pre-wrap}.tag{background:#daf1e6;padding:5px 10px;border-radius:8px;color:#154c40;font-size:13px;font-weight:700}.held,.error{background:#ffebce;color:#80440e}.error{padding:14px}section{scroll-margin:15px}.login{max-width:430px;margin:8vh auto}form{margin:0}hr{border:0;border-top:1px solid #dbe4df;margin:18px 0}*:focus-visible{outline:3px solid #df831a;outline-offset:3px}@media(max-width:800px){.grid{grid-template-columns:1fr;gap:8px}article,details{padding:16px}nav{gap:8px}nav strong{width:100%}}
-</style>
-<header><nav><strong>Office Hours</strong>{% if user.is_authenticated %}<a href="#queue">Inbox</a><a href="#course">Course</a><a href="#channels">Channels</a><form method="post" action="{% url 'logout' %}">{% csrf_token %}<button>Sign out</button></form>{% endif %}</nav></header>
-<main>{% block content %}{% endblock %}</main></html>
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>{% block title %}Office Hours{% endblock %} — Personal AI Work Clone</title>
+  <meta name="description" content="Personal AI Work Clone: reviewed and autopilot replies for WhatsApp Business and Gmail.">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <script>
+    window.CSRF_TOKEN = "{{ csrf_token }}";
+    window.APP_STATE = {
+      authenticated: {{ user.is_authenticated|yesno:"true,false" }},
+      user: {% if user.is_authenticated %}"{{ user.email|escapejs }}"{% else %}null{% endif %}
+    };
+  </script>
+  <script defer src="{% static 'js/app.js' %}"></script>
+</head>
+<body data-page="{% block page_id %}base{% endblock %}">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <nav class="nav container" aria-label="Primary">
+    <a class="brand" href="{% url 'landing' %}">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Office Hours</span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu" data-nav-toggle>
+      <span class="sr-only">Menu</span>
+      <span class="nav-toggle-bar" aria-hidden="true"></span>
+    </button>
+    <div class="nav-menu" id="nav-menu">
+      {% if user.is_authenticated %}
+        <a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a>
+        <a class="nav-link" href="{% url 'dashboard-inbox' %}">Review queue</a>
+        <a class="nav-link" href="{% url 'onboarding' %}">Onboarding</a>
+        <a class="nav-link" href="{% url 'dashboard-settings' %}">Settings</a>
+        <button class="btn btn-ghost btn-small" type="button" data-logout>Sign out</button>
+      {% else %}
+        <a class="nav-link" href="{% url 'landing' %}#features">Features</a>
+        <a class="nav-link" href="{% url 'landing' %}#how-it-works">How it works</a>
+        <a class="nav-link" href="{% url 'landing' %}#pricing">Pricing</a>
+        <a class="btn btn-ghost btn-small" href="{% url 'login' %}">Login</a>
+        <a class="btn btn-primary btn-small" href="{% url 'register' %}">Get started</a>
+      {% endif %}
+    </div>
+  </nav>
+</header>
+<main id="main" class="{% block main_class %}{% endblock %}">
+  {% block content %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div>
+      <p class="footer-brand">Office Hours</p>
+      <p class="muted">Personal AI Work Clone for WhatsApp Business and Gmail. Built by Team Argon.</p>
+    </div>
+    <div>
+      <p class="footer-heading">Product</p>
+      <a class="footer-link" href="{% url 'landing' %}#features">Features</a>
+      <a class="footer-link" href="{% url 'landing' %}#pricing">Pricing</a>
+      <a class="footer-link" href="{% url 'login' %}">Login</a>
+    </div>
+    <div>
+      <p class="footer-heading">Operations</p>
+      <a class="footer-link" href="/health">Health</a>
+      <a class="footer-link" href="{% url 'dashboard-settings' %}">AI behavior</a>
+    </div>
+  </div>
+  <div class="container footer-meta">
+    <span>© 2026 Team Argon. Zero-spend pilot.</span>
+  </div>
+</footer>
+<div class="toast-region" data-toasts role="status" aria-live="polite"></div>
+</body>
+</html>

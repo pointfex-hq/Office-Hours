@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}AI behavior and settings{% endblock %}
+{% block page_id %}settings{% endblock %}
+{% block content %}
+<section class="app-shell" data-settings>
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>AI behavior and settings</h1>
+        <p class="muted">Persona, tone, knowledge snippets, allowlists and always-review rules.</p>
+      </div>
+      <a class="btn btn-secondary" href="{% url 'dashboard' %}">Back to dashboard</a>
+    </div>
+
+    <div class="grid-2">
+      <form class="card card-pad-lg form-grid" data-behavior-form>
+        <h2 style="font-size:1.25rem">Assistant behavior</h2>
+        <div class="field">
+          <label for="persona">System persona</label>
+          <textarea class="textarea" id="persona" name="persona" placeholder="You are a concise teaching assistant for one course…"></textarea>
+          <div class="hint">Applied to every generated option and any configured model provider.</div>
+        </div>
+        <div class="field">
+          <label for="tone">Tone guidance</label>
+          <input class="input" id="tone" name="tone" placeholder="clear and friendly">
+        </div>
+        <div class="field">
+          <label for="knowledge_base_text">Knowledge snippets</label>
+          <textarea class="textarea" id="knowledge_base_text" name="knowledge_base_text" placeholder="Facts the assistant may cite when answering…"></textarea>
+        </div>
+        <div class="field">
+          <label for="senders">Allowlisted senders</label>
+          <input class="input" id="senders" name="senders" placeholder="student-1, student-2">
+          <div class="hint">Comma-separated sender references eligible for autopilot.</div>
+        </div>
+        <div class="field">
+          <label for="topics">Allowlisted topics</label>
+          <input class="input" id="topics" name="topics" placeholder="format, deadline">
+        </div>
+        <div class="field">
+          <label for="exception_rules">Always-review exception rules</label>
+          <input class="input" id="exception_rules" name="exception_rules" placeholder="extension_request, human_request">
+          <div class="hint">Messages with these flags are always held for you, even on autopilot.</div>
+        </div>
+        <button class="btn btn-primary" type="submit">Save AI behavior</button>
+      </form>
+
+      <div>
+        <form class="card card-pad-lg form-grid" data-section-form>
+          <h2 style="font-size:1.25rem">Course knowledge sections</h2>
+          <div class="field">
+            <label for="topic">Topic</label>
+            <select class="select" id="topic" name="topic">
+              <option value="format">Submission format</option>
+              <option value="deadline">Deadlines</option>
+              <option value="style">Style guide</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="title">Title</label>
+            <input class="input" id="title" name="title" placeholder="Report format">
+          </div>
+          <div class="field">
+            <label for="body">Approved text</label>
+            <textarea class="textarea" id="body" name="body" placeholder="Please submit the team report as one PDF."></textarea>
+          </div>
+          <button class="btn btn-secondary" type="submit">Save section</button>
+        </form>
+
+        <div class="panel" style="margin-top:18px">
+          <div class="panel-header"><h2 style="margin:0;font-size:1.1rem">Published knowledge</h2></div>
+          <div class="panel-body">
+            <div class="log-list" data-section-list>
+              <p class="muted">Loading sections…</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" style="margin-top:18px">
+          <div class="panel-header"><h2 style="margin:0;font-size:1.1rem">Account and package</h2></div>
+          <div class="panel-body">
+            <div class="log-list" data-account-summary>
+              <p class="muted">Loading account…</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

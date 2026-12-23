@@ -1,55 +1,48 @@
 {% extends "base.html" %}
+{% block title %}Review queue{% endblock %}
+{% block page_id %}inbox{% endblock %}
 {% block content %}
-<div class="row"><small>SPM 101 &nbsp; / &nbsp; SOFTWARE PROJECT MANAGEMENT</small><span class="tag held">Simulation · No live delivery</span></div>
-<h1>Instructor inbox</h1>
-<p>{{ pending }} ready for review &nbsp; · &nbsp; {{ held }} held for attention &nbsp; · &nbsp; Signed in as {{ user.username }}</p>
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<div class="grid"><section id="queue">
-{% for m in items %}
-<article>
-<div class="row"><small>{{ m.channel.get_channel_display }} · {{ m.sender }}</small><span class="tag {{ m.status }}">{{ m.status|capfirst }}</span></div>
-<p><small>{{ m.received|date:"j M Y · H:i" }} BDT · Revision {{ m.revision }}</small></p>
-<blockquote>{{ m.body|default:"Content expired" }}</blockquote>
-<p>{{ m.reason }}{% if m.edited %} · Edited, earlier approval cancelled{% endif %}</p>
-{% if m.evidence %}<details><summary>Evidence · {{ m.evidence.title }} #{{ m.evidence_id }}</summary>{{ m.evidence.body }} <small>({{ m.evidence.state }})</small></details>{% endif %}
-{% if m.status == 'review' or m.status == 'held' or m.status == 'queued' %}
-<form action="{% url 'change' %}" method="post">{% csrf_token %}
-<input type="hidden" name="channel" value="{{ m.channel_id }}"><input type="hidden" name="item" value="{{ m.pk }}"><input type="hidden" name="revision" value="{{ m.revision }}">
-{% if m.draft %}<label>Reply to {{ m.sender }} via {{ m.channel.get_channel_display }}<textarea name="draft" rows="5">{{ m.draft }}</textarea></label>
-<button name="action" value="edit" class="alt">Save edit</button>
-{% if m.status == 'queued' %}{% if m.simulated %}<button name="action" value="simulate_dispatch">Simulate delivery</button>{% endif %}{% else %}<button name="action" value="approve">Approve saved draft</button>{% endif %}{% endif %}
-<button class="alt" name="action" value="takeover">Take over</button> <button class="alt" name="action" value="dismiss">Dismiss</button></form>
-{% else %}{{ m.draft|linebreaksbr }}{% endif %}
-</article>{% empty %}<article>No messages yet. Use a fictional sender to try the review flow.</article>{% endfor %}
-</section><aside>
-{% if has_practice_channels %}<details open><summary>Try a student question</summary>
-<form method="post" action="{% url 'change' %}">{% csrf_token %}
-<label>Practice channel<select name="channel" required>{% for c in channels %}{% if c.connected and c.credential_ref == 'local-demo' %}<option value="{{ c.pk }}">{{ c.get_channel_display }} · {{ c.allowed_senders|join:", " }}</option>{% endif %}{% endfor %}</select></label>
-<label>Fictional sender<input name="sender" placeholder="G-01 or W-01" required></label>
-<label>Question<textarea name="body" rows="3" required placeholder="What is the report format?"></textarea></label>
-<button name="action" value="simulate">Add to inbox</button></form></details>{% endif %}
-<section id="channels"><h2>Channels</h2>
-{% for c in channels %}<details><summary>{{ c.get_channel_display }} · {% if not c.connected %}Disconnected{% elif c.paused %}Paused{% else %}Review{% endif %}</summary>
-<p>{{ c.account_ref }} · Simulation</p>
-<form method="post" action="{% url 'change' %}">{% csrf_token %}
-<input type="hidden" name="channel" value="{{ c.pk }}"><input type="hidden" name="version" value="{{ c.policy_version }}">
+<section class="app-shell" data-inbox>
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>Review queue</h1>
+        <p class="muted">Three AI reply options per message. Edit variables, then approve, dismiss or take over.</p>
+      </div>
+      <div class="field" style="min-width:200px">
+        <label for="inbox-filter">Channel</label>
+        <select class="select" id="inbox-filter" data-inbox-filter>
+          <option value="all">All channels</option>
+          <option value="whatsapp">WhatsApp Business</option>
+          <option value="gmail">Gmail</option>
+        </select>
+      </div>
+    </div>
 
-<label>Allowed IDs, comma separated<input name="contacts" value="{{ c.allowed_senders|join:', ' }}"></label>
-<label><input type="checkbox" name="format" {% if 'format' in c.topics %}checked{% endif %}> Submission format</label>
-<label><input type="checkbox" name="deadline" {% if 'deadline' in c.topics %}checked{% endif %}> Deadline</label>
-<p>Extensions, grades, human requests and unsupported questions stay with you.</p>
-<button name="action" value="policy">Save rules</button> <button class="alt" name="action" value="pause">{% if c.paused %}Resume{% else %}Pause{% endif %}</button> <button name="action" value="disconnect" class="alt">Disconnect</button></form></details>{% endfor %}</section>
-<section id="course"><h2>Course library</h2>
-<details><summary>New section or revision</summary>
-<form method="post" action="{% url 'change' %}">{% csrf_token %}
-<label>Topic<select name="topic"><option value="format">Format</option><option value="deadline">Deadline</option><option value="style">Style</option></select></label>
-<label>Title<input name="title" required maxlength="100"></label>
-<label>Approved wording or greeting|sign-off<textarea name="body" required rows="4"></textarea></label>
-<button name="action" value="save">Save draft</button></form></details>
-{% for s in sources %}<details><summary>{{ s.title }} · {{ s.state }} #{{ s.pk }}</summary>
-<p>{{ s.body }}</p>
-{% if s.topic != 'style' %}<small>Gmail preview</small><blockquote>{{ s.email }}</blockquote><small>WhatsApp preview</small><blockquote>{{ s.body }}</blockquote>{% endif %}
-<form method="post" action="{% url 'change' %}">{% csrf_token %}<input type="hidden" name="source" value="{{ s.pk }}">
-{% if s.state == 'draft' %}<button name="action" value="publish">Publish revision</button>{% elif s.state == 'published' %}<button name="action" value="retire">Retire</button>{% endif %}</form></details>{% endfor %}</section>
-<details><summary>Recent decisions</summary>{% for e in events %}<p>#{{ e.inbound_id }} · {{ e.action }} · v{{ e.revision }}</p>{% endfor %}</details>
-</aside></div>{% endblock %}
+    <div class="split">
+      <div class="panel split-list" data-inbox-list>
+        <div class="panel-body muted">Loading messages…</div>
+      </div>
+      <div class="panel" data-inbox-detail>
+        <div class="panel-body muted">Select a message to review its drafts.</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:22px">
+      <h3>Delivery states</h3>
+      <div class="status-strip">
+        <span class="badge badge-info">queued</span>
+        <span class="badge badge-success">accepted</span>
+        <span class="badge badge-success">delivered</span>
+        <span class="badge badge-danger">failed</span>
+        <span class="badge badge-warning">blocked 24h window</span>
+        <span class="badge badge-neutral">duplicate suppressed</span>
+      </div>
+      <p class="muted" style="margin:0">
+        One durable send reservation exists per inbound message, so replays and double approvals can never
+        produce a second outbound submission. Uncertain outcomes freeze as <strong>unknown</strong> until reconciled.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}

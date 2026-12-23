@@ -1,3 +1,9 @@
+"""Integrated portal tests on the API surface (ported to integration v2).
+
+Same behaviors as the original A13 integration round: WhatsApp replay
+suppression, approval and dispatch with provider receipts, evidence
+replacement holding an approved draft, pause isolation and owner isolation.
+"""
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase
@@ -16,45 +22,86 @@ class IntegratedPortalTests(TestCase):
         self.gmail = self.owner.channel_accounts.get(channel="gmail")
         self.chat = self.owner.channel_accounts.get(channel="whatsapp")
 
-    def action(self, name, account, item=None, **fields):
-        payload = {"action": name, "channel": account.pk, **fields}
-        if item:
-            draft = item.drafts.first()
-            payload.update(item=item.pk, revision=draft.revision if draft else 0)
-        return self.client.post("/change/", payload)
+    def select(self, item):
+        response = self.client.post(
+            f"/api/inbox/{item.pk}/select",
+            data='{"option": "accept", "variables": {}}',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        return response.json()["revision"]
 
     def test_whatsapp_replay_approval_and_status(self):
         for _ in range(2):
             simulate_intake(self.chat, "W-01", "What is the report format?", message_id="synthetic-replay")
         item = self.chat.inbound_messages.get(provider_message_id="synthetic-replay")
-        self.assertEqual(item.drafts.count(), 1)
-        self.assertEqual(self.action("approve", self.chat, item).status_code, 302)
+        # The route classifier may pre-draft; selection creates the reviewed revision.
+        self.assertGreaterEqual(item.drafts.count(), 1)
+        self.assertEqual(InboundMessage.objects.filter(provider_message_id="synthetic-replay").count(), 1)
+
+        revision = self.select(item)
+        self.assertEqual(
+            self.client.post(f"/api/review/{item.pk}/approve",
+                             data=f'{{"revision": {revision}}}',
+                             content_type="application/json").status_code,
+            200,
+        )
         for _ in range(2):
-            self.action("simulate_dispatch", self.chat, item)
+            self.client.post(f"/api/dispatch/{item.pk}",
+                             data=f'{{"revision": {revision}}}',
+                             content_type="application/json")
         receipt = OutboundReservation.objects.get(inbound=item)
         self.assertEqual(receipt.submission_attempts, 1)
         self.assertEqual(receipt.delivery, "accepted")
-        whatsapp.apply_status_callback({"id": receipt.outbound_provider_id, "status": "delivered"}, account=self.chat)
-        self.assertContains(self.client.get("/"), "delivered (simulated)")
+
+        whatsapp.apply_status_callback(
+            {"id": receipt.outbound_provider_id, "status": "delivered"}, account=self.chat
+        )
+        feed = self.client.get("/api/inbox").json()
+        card = next(entry for entry in feed["items"] if entry["inbound_id"] == item.pk)
+        self.assertEqual(card["badge"], "delivered")
 
     def test_replacing_evidence_holds_an_approved_draft(self):
-        item = self.gmail.inbound_messages.filter(drafts__isnull=False).get()
-        self.action("approve", self.gmail, item)
-        self.action("save", self.gmail, topic="format", title="Updated format", body="Please use DOCX.")
-        self.action("publish", self.gmail, source=self.owner.section_set.get(state="draft").pk)
-        self.action("simulate_dispatch", self.gmail, item)
-        self.assertEqual(OutboundReservation.objects.get(inbound=item).hold_reason, "evidence_superseded")
-        inbound, _ = simulate_intake(self.gmail, "G-01", "What is the report format?")
-        self.assertIn("DOCX", inbound.drafts.get().body)
+        item = self.gmail.inbound_messages.get(sender__sender_ref="G-01")
+        revision = self.select(item)
+        self.client.post(f"/api/review/{item.pk}/approve",
+                         data=f'{{"revision": {revision}}}',
+                         content_type="application/json")
+        saved = self.client.post(
+            "/api/sections/save",
+            data='{"topic": "format", "title": "Updated format", "body": "Please use DOCX."}',
+            content_type="application/json",
+        ).json()
+        self.client.post(
+            f"/api/sections/{saved['id']}/transition",
+            data='{"action": "publish"}',
+            content_type="application/json",
+        )
+        self.client.post(f"/api/dispatch/{item.pk}",
+                         data=f'{{"revision": {revision}}}',
+                         content_type="application/json")
+        self.assertEqual(
+            OutboundReservation.objects.get(inbound=item).hold_reason, "evidence_superseded"
+        )
+
+        fresh = simulate_intake(self.gmail, "G-03", "What file type should I submit?")
+        bundle = fresh.draft_bundle
+        self.assertIn("DOCX", bundle.accept_text)
 
     def test_pause_and_owner_isolation(self):
-        self.action("pause", self.gmail, version=self.gmail.policy_version)
+        self.client.post(
+            f"/api/connections/{self.gmail.pk}/pause",
+            data='{"paused": true}',
+            content_type="application/json",
+        )
         self.gmail.refresh_from_db()
         self.chat.refresh_from_db()
         self.assertTrue(self.gmail.paused)
         self.assertFalse(self.chat.paused)
+
         item = self.gmail.inbound_messages.first()
         self.client.force_login(get_user_model().objects.create_user("other"))
-        self.assertEqual(self.action("takeover", self.gmail, item).status_code, 404)
-        self.assertEqual(self.client.post(f"/api/review/{item.pk}/dismiss").status_code, 404)
-        self.assertEqual(InboundMessage.objects.count(), 4)
+        self.assertEqual(
+            self.client.post(f"/api/review/{item.pk}/dismiss").status_code, 404
+        )
+        self.assertEqual(self.client.get("/api/inbox").json()["count"], 0)
