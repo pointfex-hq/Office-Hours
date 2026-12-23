@@ -30,6 +30,6 @@ npx playwright install chromium
 npm test
 ```
 
-The build exports static files to `out/`. Run `npm start` to inspect the export directly. Playwright starts its own preview server on port 3000. Its tests cover account setup, both channels, approval, Autopilot, pause, expired reply windows, knowledge and accessibility at 360px and 1440px.
+The build exports static files to `out/`. Run `npm start` to inspect the export directly. Playwright starts its own preview server on port 4190. Its tests cover account setup, both channels, approval, Autopilot, pause, expired reply windows, knowledge and accessibility at 360px and 1440px.
 
 The original pilot from `abed-frontend` remains available via `npm run start:legacy` on port 4173 and `npm run test:legacy`. Its fixtures and icon sprite also supply the new workspace.

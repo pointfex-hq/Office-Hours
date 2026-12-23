@@ -134,6 +134,7 @@ function MessageDetail({ message, now, onBack, onDecision }) {
 
     {message.status !== 'review' ? <div className={`notice ${message.status === 'unknown' ? 'warning' : ''}`}><strong>{message.status === 'sent' ? 'Sent in demo' : deliveryLabels[message.status]}</strong>{message.status === 'unknown' && <p>Check the original conversation to confirm delivery before taking action.</p>}{message.result?.reply && <p className="reply-text">{message.result.reply}</p>}{message.result?.receipt && <small>Receipt {message.result.receipt}</small>}</div> : <>
       {block && <p className="notice warning">{block} {(!connection || connection.revoked) && <Link href="/workspace/channels">Manage channels</Link>}</p>}
+      {!block && message.reviewReason && <p className="notice">{message.reviewReason}</p>}
       <div className="draft-editor">
         <h3>Reply drafts</h3>
         <fieldset className="reply-options"><legend className="sr-only">Reply option</legend>{replyTypes.map(({ id, label, icon, description }) => <label key={id} title={description} className={choice === id ? 'selected' : ''}><input type="radio" name="review-reply" checked={choice === id} onChange={() => { setChoice(id); setNotice(''); }} /><Icon name={icon} size={16} />{label}</label>)}</fieldset>

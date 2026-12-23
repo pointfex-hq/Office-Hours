@@ -1,6 +1,7 @@
 node_modules/
 .next/
 out/
+.legacy-preview/
 test-results/
 playwright-report/
 blob-report/

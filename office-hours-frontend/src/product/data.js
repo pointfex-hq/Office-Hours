@@ -37,8 +37,8 @@ export const example = {
 export const tutorial = {
   gmail: [
     { title: 'Choose a Gmail account', body: 'Choose which inbox you want to use for your workspace. A real setup would ask you to grant access in Google.' },
-    { title: 'Review permissions', body: 'The app would need permission to read incoming messages and send approved replies in their original threads.' },
-    { title: 'Try a sample connection', body: 'Use the sample Gmail address below to finish the walkthrough.' },
+    { title: 'Review permissions', body: 'For a real connection, review Google’s consent screen and confirm the selected account. The Gmail connection needs permission to read incoming messages and send replies in their original threads.' },
+    { title: 'Try a sample connection', body: 'Use the sample account and OAuth client ID. In a live setup, the app would send you to Google for consent.' },
   ],
   whatsapp: [
     { title: 'Find your business number', body: 'In Meta Business Suite, locate the WhatsApp Business number you want to use.' },

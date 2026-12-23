@@ -50,9 +50,27 @@ export function PackageSelection() {
 const sampleEmail = 'alex@example.com';
 const sampleNumber = '105555001234';
 const sampleAccess = 'office-hours-demo';
+const sampleClientId = 'office-hours-demo-client';
+
+function AutomationPreview({ name, data }) {
+  const configuration = {
+    workspace: name,
+    package: plans.find(({ id }) => id === data.plan)?.name,
+    channels: Object.entries(data.channels).map(([key, channel]) => ({
+      channel: channels[key].label,
+      account: channel.account,
+      status: channel.revoked ? 'Reconnect required' : 'Sample connection',
+      mode: data.paused ? 'Paused' : channel.autopilot ? 'Autopilot' : 'Manual review',
+      replyWindowHours: key === 'whatsapp' ? 24 : null,
+    })),
+    replyOptions: ['Accept', 'Reject', 'Neutral'],
+    defaultReply: data.behavior.defaultReply,
+  };
+  return <details className="evidence"><summary>View automation configuration preview</summary><pre className="configuration-preview">{JSON.stringify(configuration, null, 2)}</pre></details>;
+}
 
 export function Onboarding() {
-  const { profile: { data }, update } = useWorkspace();
+  const { profile: { name, data }, update } = useWorkspace();
   const query = useSearchParams();
   const [channel, setChannel] = useState(query.get('channel') === 'whatsapp' ? 'whatsapp' : 'gmail');
   const [step, setStep] = useState(0);
@@ -74,7 +92,7 @@ export function Onboarding() {
   function connect(event) {
     event.preventDefault();
     const expected = channel === 'gmail' ? sampleEmail : sampleNumber;
-    if (account.trim() !== expected || (channel === 'whatsapp' && token.trim() !== sampleAccess)) {
+    if (account.trim() !== expected || token.trim() !== (channel === 'gmail' ? sampleClientId : sampleAccess)) {
       setError('Use the sample details to complete this walkthrough.');
       return;
     }
@@ -88,7 +106,7 @@ export function Onboarding() {
   if (!data.plan) return <><PageHeading title="Connect a channel" description="Select a demo package before starting setup." /><Link className="button primary" href="/workspace/plans">Choose a package</Link></>;
   if (done) return <>
     <PageHeading title="Demo automation is ready" description={`${channels[channel].label} is connected in your preview workspace.`} />
-    <section className="panel setup-success"><span className="workflow-icon"><Icon name="check" /></span><h2>Automation preview</h2><dl className="summary-list"><div><dt>Channel</dt><dd>{channels[channel].label}</dd></div><div><dt>Sample account</dt><dd>{data.channels[channel]?.account}</dd></div><div><dt>Default mode</dt><dd>Manual review</dd></div></dl><div className="button-row"><Link className="button primary" href="/workspace/inbox">Open review inbox<Icon name="arrow-right" size={17} /></Link><Link className="button secondary" href="/workspace/channels">Manage channels</Link></div></section>
+    <section className="panel setup-success"><span className="workflow-icon"><Icon name="check" /></span><h2>Automation preview</h2><dl className="summary-list"><div><dt>Channel</dt><dd>{channels[channel].label}</dd></div><div><dt>Sample account</dt><dd>{data.channels[channel]?.account}</dd></div><div><dt>Default mode</dt><dd>Manual review</dd></div></dl><AutomationPreview name={name} data={data} /><div className="button-row"><Link className="button primary" href="/workspace/inbox">Open review inbox<Icon name="arrow-right" size={17} /></Link><Link className="button secondary" href="/workspace/channels">Manage channels</Link></div></section>
   </>;
 
   return <>
@@ -104,8 +122,8 @@ export function Onboarding() {
           <form onSubmit={connect} className="form-stack">
             <p className="notice">Use sample values in this preview.</p>
             <label>{channel === 'gmail' ? 'Sample Gmail address' : 'Sample phone number ID'}<input type={channel === 'gmail' ? 'email' : 'text'} inputMode={channel === 'whatsapp' ? 'numeric' : undefined} value={account} onChange={(event) => setAccount(event.target.value)} autoComplete="off" required /></label>
-            {channel === 'whatsapp' && <label>Sample access token<input type="password" value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" required /></label>}
-            <button type="button" className="button secondary sample-button" onClick={() => { setAccount(channel === 'gmail' ? sampleEmail : sampleNumber); setToken(channel === 'whatsapp' ? sampleAccess : ''); setError(''); }}>Fill sample details</button>
+            <label>{channel === 'whatsapp' ? 'Sample access token' : 'Sample OAuth client ID'}<input type={channel === 'whatsapp' ? 'password' : 'text'} value={token} onChange={(event) => setToken(event.target.value)} autoComplete="off" required /></label>
+            <button type="button" className="button secondary sample-button" onClick={() => { setAccount(channel === 'gmail' ? sampleEmail : sampleNumber); setToken(channel === 'whatsapp' ? sampleAccess : sampleClientId); setError(''); }}>Fill sample details</button>
             {error && <p role="alert" className="notice warning">{error}</p>}
             <div className="button-row"><button type="button" className="button plain" onClick={() => setStep(step - 1)}>Back</button><button className="button primary">Connect sample channel <Icon name="arrow-right" size={17} /></button></div>
           </form> :
@@ -116,7 +134,7 @@ export function Onboarding() {
 }
 
 export function Channels() {
-  const { profile: { data }, update } = useWorkspace();
+  const { profile: { name, data }, update } = useWorkspace();
   const [disconnect, setDisconnect] = useState('');
   const activePlan = plans.find(({ id }) => id === data.plan);
   function remove(key) {
@@ -147,5 +165,6 @@ export function Channels() {
         </> : <Link className="button primary" href={`/workspace/setup?channel=${key}`}>Connect {info.label}<Icon name="arrow-right" size={17} /></Link>}
       </section>;
     })}</div>
+    {Object.keys(data.channels).length > 0 && <section className="panel setup-success sample-result"><h2>Workspace automation</h2><AutomationPreview name={name} data={data} /></section>}
   </>;
 }

@@ -1,0 +1,7 @@
+# Private working material at any depth
+docs/
+.env*
+*.pem
+*.key
+*.p12
+*.pfx

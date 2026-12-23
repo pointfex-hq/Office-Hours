@@ -23,6 +23,9 @@ test('sign-up, package selection, both guided connections and sign-out', async (
     await page.getByRole('button', { name: 'Fill sample details' }).click();
     await page.getByRole('button', { name: 'Connect sample channel' }).click();
     await expect(page.getByRole('heading', { name: 'Demo automation is ready' })).toBeVisible();
+    await page.getByText('View automation configuration preview').click();
+    await expect(page.locator('.configuration-preview')).toContainText(name);
+    await expect(page.locator('.configuration-preview')).toContainText('Taylor Swiftwood');
     await page.getByRole('link', { name: 'Manage channels' }).click();
     await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   }
@@ -110,6 +113,26 @@ test('missing delivery receipt prevents resend and revoked access offers reconne
   await page.getByRole('button', { name: 'Simulate revoked access' }).click();
   await page.getByRole('link', { name: 'Reconnect sample channel' }).click();
   await expect(page.getByRole('heading', { name: 'Connect a channel', exact: true })).toBeVisible();
+});
+
+test('saved exception and knowledge settings apply to samples without duplicating events', async ({ page }) => {
+  await openSample(page);
+  await page.getByRole('navigation', { name: 'Workspace' }).getByRole('link', { name: 'Channels' }).click();
+  await page.getByRole('switch', { name: 'Gmail Autopilot' }).check();
+  await page.getByRole('link', { name: 'AI behavior', exact: true }).click();
+  await page.getByLabel('Exceptions').fill('special handling');
+  await page.getByRole('button', { name: 'Save behavior' }).click();
+  await page.getByRole('link', { name: 'Try reply preview' }).click();
+  await page.getByLabel('Sample scenario').selectOption('phrase');
+  await page.getByLabel('Knowledge note for the Neutral draft').selectOption({ label: 'Assignment Submission Format' });
+  await page.getByRole('button', { name: 'Simulate incoming message' }).click();
+  await expect(page.getByText(/Matches an exception phrase/)).toBeVisible();
+  await page.getByRole('button', { name: 'Replay sample event' }).click();
+  await expect(page.getByText(/This sample was already processed/)).toBeVisible();
+  await expect(page.getByText('1 demo token', { exact: true })).toBeAttached();
+  await page.getByRole('link', { name: 'Open sample message' }).click();
+  await page.getByRole('radio', { name: 'Neutral' }).check();
+  await expect(page.getByRole('textbox', { name: 'reference', exact: true })).toHaveValue(/single PDF/);
 });
 
 for (const width of [360, 1440]) {

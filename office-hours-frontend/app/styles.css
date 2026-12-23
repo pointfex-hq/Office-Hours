@@ -252,6 +252,8 @@ textarea { resize: vertical; }
 .sample-button { justify-self: start; }
 .setup-next { margin-top: 20px; }
 .setup-success { max-width: 690px; }
+.setup-success > details { margin-block: 12px; }
+.configuration-preview { max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; padding: 12px; border-radius: 6px; background: var(--soft); }
 .summary-list { display: grid; gap: 0; margin: 12px 0 16px; }
 .summary-list div { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .summary-list dt { color: var(--muted); }

@@ -10,7 +10,7 @@
     "test": "playwright test --config playwright.product.config.js",
     "test:legacy": "playwright test --config playwright.config.js",
     "test:a11y": "playwright test --config playwright.product.config.js --grep accessibility",
-    "start:legacy": "serve . -l 4173"
+    "start:legacy": "node scripts/serve-legacy.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",
