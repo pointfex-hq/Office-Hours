@@ -29,6 +29,9 @@ if not exist .env (
 echo Applying database migrations...
 "%PY%" manage.py migrate --noinput
 
+echo Starting background mail capture (checks the mailbox every 2 minutes)...
+start "Office Hours mail capture" /min cmd /c ""%PY%" -u manage.py poll_gmail --watch --interval 120"
+
 echo Starting Office Hours on http://127.0.0.1:8000/  (Ctrl+C to stop)
 start "" http://127.0.0.1:8000/
 "%PY%" manage.py runserver 127.0.0.1:8000

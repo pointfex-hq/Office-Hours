@@ -89,6 +89,13 @@ def settings_page(request):
     return render(request, "settings.html")
 
 
+@login_required
+@never_cache
+@require_safe
+def history_page(request):
+    return render(request, "history.html")
+
+
 # ------------------------------------------------------------------- knowledge API
 
 

@@ -120,7 +120,7 @@ class Command(BaseCommand):
 
         account.sync_marker = str(int(time.time()))
         account.save(update_fields=["sync_marker"])
-        self.stdout.write(
+        line = (
             "[%s] %s | scanned %d, ingested %d new message(s)"
             % (
                 account.account_ref,
@@ -129,3 +129,7 @@ class Command(BaseCommand):
                 ingested,
             )
         )
+        self.stdout.write(line)
+        self.stdout.flush()
+        self.stderr.write(line)
+        self.stderr.flush()

@@ -34,6 +34,7 @@ urlpatterns = [
     path("dashboard", views.dashboard, name="dashboard"),
     path("dashboard/inbox", views.inbox_page, name="dashboard-inbox"),
     path("dashboard/settings", views.settings_page, name="dashboard-settings"),
+    path("dashboard/history", views.history_page, name="dashboard-history"),
     # Portal APIs
     path("api/connections", api.connections, name="api-connections"),
     path("api/connections/create", api.connection_create, name="api-connection-create"),
@@ -53,6 +54,7 @@ urlpatterns = [
     path("api/ai-behavior", api.ai_behavior, name="api-ai-behavior"),
     path("api/ai-behavior/save", api.ai_behavior_save, name="api-ai-behavior-save"),
     path("api/inbox", api.inbox_feed, name="api-inbox"),
+    path("api/history", api.history_feed, name="api-history"),
     path("api/audit", api.audit_feed, name="api-audit"),
     path("api/sections", views.section_list, name="api-sections"),
     path("api/sections/save", views.section_save, name="api-section-save"),

@@ -398,3 +398,60 @@ def audit_feed(request):
             ]
         }
     )
+
+
+@require_safe
+def history_feed(request):
+    """Full message history: every inbound message and what became of it."""
+    denied = _guard(request)
+    if denied:
+        return denied
+    items = []
+    messages = (
+        InboundMessage.objects.filter(account__owner=request.user)
+        .select_related("account", "conversation", "sender")
+        .prefetch_related("drafts", "review_actions")
+        .order_by("-created_at")[:200]
+    )
+    for inbound in messages:
+        bundle = getattr(inbound, "draft_bundle", None)
+        reservation = getattr(inbound, "reservation", None)
+        action = inbound.review_actions.filter(active=True).order_by("-created_at").first()
+        badge_value = _badge(inbound)
+        if reservation is not None and reservation.delivery in ("accepted", "delivered"):
+            decision = "auto_sent" if reservation.path == "automatic" else "sent"
+        elif badge_value == "duplicate_suppressed":
+            decision = "suppressed"
+        elif badge_value in ("held", "blocked_24h_window"):
+            decision = "held"
+        elif badge_value in ("dismissed", "takeover"):
+            decision = badge_value
+        else:
+            decision = "review"
+        items.append(
+            {
+                "inbound_id": inbound.pk,
+                "channel": inbound.channel,
+                "sender": inbound.sender.sender_ref,
+                "body": inbound.text[:400],
+                "received_at": inbound.received_at.isoformat(),
+                "badge": badge_value,
+                "decision": decision,
+                "hold_reason": (reservation.hold_reason if reservation else ""),
+                "option": (bundle.selected_option or bundle.recommended_option)
+                if bundle
+                else "",
+                "recommended": bundle.recommended_option if bundle else "",
+                "ai_reason": bundle.reason if bundle else "",
+                "generator": bundle.generator if bundle else "",
+                "reply": (bundle.final_body if bundle and bundle.final_body else "")
+                or (reservation.inbound.drafts.first().body if reservation and reservation.inbound.drafts.exists() else ""),
+                "delivery": reservation.delivery if reservation else "not_sent",
+                "provider_id": reservation.outbound_provider_id if reservation else "",
+                "sent_at": reservation.submitted_at.isoformat()
+                if reservation and reservation.submitted_at
+                else None,
+                "reviewed_at": action.created_at.isoformat() if action else None,
+            }
+        )
+    return JsonResponse({"items": items, "count": len(items)})

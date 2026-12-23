@@ -30,6 +30,18 @@
 
     <div class="panel">
       <div class="panel-header">
+        <h2 style="margin:0;font-size:1.15rem">Recent message history</h2>
+        <a class="btn btn-small btn-ghost" href="{% url 'dashboard-history' %}">Open full history</a>
+      </div>
+      <div class="panel-body">
+        <div class="log-list" data-recent-history>
+          <p class="muted">Loading recent messages…</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel" style="margin-top:18px">
+      <div class="panel-header">
         <h2 style="margin:0;font-size:1.15rem">Recent activity</h2>
         <a class="btn btn-small btn-ghost" href="{% url 'dashboard-settings' %}">AI behavior settings</a>
       </div>

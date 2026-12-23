@@ -769,6 +769,94 @@
   }
   if (page === "settings") initSettings();
 
+  /* --------------------------------------------------------------- history */
+
+  var HISTORY_DECISIONS = {
+    auto_sent: ["auto-replied", "badge-success"],
+    sent: ["replied", "badge-success"],
+    review: ["awaiting review", "badge-info"],
+    held: ["held", "badge-warning"],
+    suppressed: ["suppressed", "badge-neutral"],
+    dismissed: ["dismissed", "badge-neutral"],
+    takeover: ["human takeover", "badge-warning"]
+  };
+
+  function historyRow(item) {
+    var meta = HISTORY_DECISIONS[item.decision] || [item.decision, "badge-neutral"];
+    var sent = item.sent_at ? item.sent_at.slice(0, 16).replace("T", " ") : "";
+    return (
+      '<div class="log-row" style="flex-direction:column;align-items:stretch;gap:8px">' +
+        '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+          '<span class="log-action">' + escapeHtml(item.sender) + "</span>" +
+          "<span>" + badge(meta[0], item.decision === "auto_sent" || item.decision === "sent" ? "connected" : item.decision) +
+          (item.hold_reason ? ' <span class="pill">' + escapeHtml(item.hold_reason.replace(/_/g, " ")) + "</span>" : "") + "</span>" +
+          '<span class="muted">' + escapeHtml(item.channel) + " · " + escapeHtml(item.received_at.slice(0, 16).replace("T", " ")) +
+          (sent ? " · replied " + escapeHtml(sent) : "") + "</span>" +
+        "</div>" +
+        '<div class="muted" style="font-size:0.88rem">In: ' + escapeHtml(item.body.slice(0, 160)) + "</div>" +
+        (item.reply
+          ? '<div class="live-preview" style="font-size:0.86rem;min-height:0">Out (' +
+            escapeHtml(item.option || "draft") + (item.generator ? ", " + escapeHtml(item.generator) : "") + "): " +
+            escapeHtml(item.reply.slice(0, 240)) + "</div>"
+          : "") +
+        (item.ai_reason ? '<div class="muted" style="font-size:0.8rem">AI reasoning: ' + escapeHtml(item.ai_reason) + "</div>" : "") +
+      "</div>"
+    );
+  }
+
+  function initHistory() {
+    var root = document.querySelector("[data-history]");
+    if (!root) return;
+    var list = root.querySelector("[data-history-list]");
+    var count = root.querySelector("[data-history-count]");
+    var items = [];
+    var filter = "all";
+
+    function render() {
+      var visible = items.filter(function (item) {
+        if (filter === "all") return true;
+        if (filter === "sent") return item.decision === "sent" || item.decision === "auto_sent";
+        return item.decision === filter;
+      });
+      count.textContent = visible.length + " of " + items.length;
+      list.innerHTML = visible.length
+        ? visible.map(historyRow).join("")
+        : '<p class="muted">Nothing matches this filter yet.</p>';
+    }
+
+    api("/api/history").then(function (data) {
+      items = data.items;
+      render();
+    }).catch(function (error) {
+      list.innerHTML = '<div class="alert alert-error">' + escapeHtml(error.message) + "</div>";
+    });
+
+    root.querySelectorAll("[data-history-filter]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        filter = button.dataset.historyFilter;
+        root.querySelectorAll("[data-history-filter]").forEach(function (b) {
+          b.classList.toggle("btn-secondary", b === button);
+          b.classList.toggle("btn-ghost", b !== button);
+        });
+        render();
+      });
+    });
+  }
+  if (page === "history") initHistory();
+
+  function initRecentHistory() {
+    var slot = document.querySelector("[data-recent-history]");
+    if (!slot) return;
+    api("/api/history").then(function (data) {
+      slot.innerHTML = data.items.length
+        ? data.items.slice(0, 6).map(historyRow).join("")
+        : '<p class="muted">No messages captured yet. The poller checks the mailbox every 2 minutes.</p>';
+    }).catch(function (error) {
+      slot.innerHTML = '<div class="alert alert-error">' + escapeHtml(error.message) + "</div>";
+    });
+  }
+  if (page === "dashboard") initRecentHistory();
+
   /* ---------------------------------------------------------------- landing */
 
   if (page === "landing") {

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Message history{% endblock %}
+{% block page_id %}history{% endblock %}
+{% block content %}
+<section class="app-shell" data-history>
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>Message history</h1>
+        <p class="muted">Every captured message, the AI's reply and what happened to it.</p>
+      </div>
+      <div class="hero-actions" style="margin:0">
+        <a class="btn btn-primary" href="{% url 'dashboard-inbox' %}">Review queue</a>
+        <a class="btn btn-secondary" href="{% url 'dashboard' %}">Dashboard</a>
+      </div>
+    </div>
+
+    <div class="status-strip">
+      <button class="btn btn-small btn-secondary" data-history-filter="all" type="button">All</button>
+      <button class="btn btn-small btn-ghost" data-history-filter="sent" type="button">Sent</button>
+      <button class="btn btn-small btn-ghost" data-history-filter="review" type="button">Awaiting review</button>
+      <button class="btn btn-small btn-ghost" data-history-filter="held" type="button">Held</button>
+      <button class="btn btn-small btn-ghost" data-history-filter="suppressed" type="button">Suppressed</button>
+    </div>
+
+    <div class="panel">
+      <div class="panel-header">
+        <h2 style="margin:0;font-size:1.1rem">Conversations</h2>
+        <span class="pill" data-history-count>loading…</span>
+      </div>
+      <div class="panel-body">
+        <div class="log-list" data-history-list>
+          <p class="muted">Loading history…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
