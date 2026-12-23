@@ -16,7 +16,7 @@ class JWTAuthenticationMiddleware:
 
     def __call__(self, request):
         header = request.META.get("HTTP_AUTHORIZATION", "")
-        if header.lower().startswith("bearer ") and not request.user.is_authenticated:
+        if header.lower().startswith("bearer "):
             token = header[7:].strip()
             try:
                 request.user = user_from_token(token)
@@ -25,6 +25,7 @@ class JWTAuthenticationMiddleware:
                 # cookie-based CSRF protection does not apply to these calls.
                 request._dont_enforce_csrf_checks = True
             except TokenError:
-                request.user = AnonymousUser()
                 request._jwt_invalid = True
+                if not request.user.is_authenticated:
+                    request.user = AnonymousUser()
         return self.get_response(request)
