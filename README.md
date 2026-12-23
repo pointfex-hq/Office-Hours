@@ -24,7 +24,12 @@ Team Argon is building a private assistant for one instructor and one course. It
 
 Use fictional examples for parallel design. Keep all live credentials, contact lists, private correspondence, instructor records and evaluation keys outside this public repository.
 
-Team Argon's one-instructor pilot will support reviewed and delegated replies through Gmail and WhatsApp Business. This service provides Django 5.2 LTS on Python 3.12, Gunicorn, WhiteNoise, PostgreSQL 16, a database readiness endpoint, the inbound data service (authenticated intake with once-only persistence), the dispatch authorization service (per-channel delegation, revision-bound approvals, one durable reservation per message and a pre-dispatch recheck) and the deployment and recovery runbook in [DEPLOY.md](DEPLOY.md). Portal screens, AI drafting and the n8n channel workflows are scheduled separately.
+Team Argon's one-instructor pilot supports reviewed and autopilot replies through Gmail and WhatsApp Business. Full-stack integration v2 delivers the complete application in one Django service (5.2 LTS on Python 3.12, Gunicorn, WhiteNoise, PostgreSQL 16):
+
+- **Portal frontend** — landing, JWT-backed authentication, package selection, a guided credential onboarding wizard with auto-generated automation scripts, an owner dashboard with per-channel mode and pause controls, a 3-option AI review queue with editable variables and live preview, and AI behavior settings.
+- **Messaging platform** — WhatsApp and Gmail webhooks with signature verification, authenticated intake with once-only persistence, per-channel delegation, revision-bound approvals, one durable reservation per message and a pre-dispatch recheck with recovery.
+- **AI drafting engine** — structured accept/reject/neutral options with extracted variables and reasoning, from OpenAI, Gemini, Groq or OpenRouter, with a deterministic fallback so local runs and tests never need API keys.
+- **Deployment** — Dokploy-ready Docker image, operations runbook and release checklist in [DEPLOY.md](DEPLOY.md).
 
 ## Fresh clone
 
@@ -41,8 +46,8 @@ docker compose --profile postgres --profile fullstack run --rm backend python ma
 docker compose --profile postgres --profile fullstack up -d --wait backend
 ```
 
-3. Open `http://127.0.0.1:<PORT>/health` using the port in your local configuration. Expect HTTP 200 and a ready status. A database outage returns HTTP 503. The root path opens the instructor portal. Integration intake accepts `POST /api/intake/inbound` with a per-account bearer token; review and dispatch endpoints require the instructor to be signed in. Endpoint contracts live in [docs/architecture/api-contracts.md](docs/architecture/api-contracts.md).
-4. Run the test suite before opening a PR. From the host with a Python 3.12 environment and `requirements.txt` installed, use `python manage.py test`, or run it in Compose with `docker compose --profile postgres --profile fullstack run --rm backend python manage.py test`. The suite proves the schema uniqueness rules, authenticated intake and replay behavior, delegation defaults, revision-bound approvals, atomic reservations and dispatch recovery on both channels.
+3. Open `http://127.0.0.1:<PORT>/health` using the port in your local configuration. Expect HTTP 200 and a ready status. A database outage returns HTTP 503. The root path opens the marketing site; the portal lives at `/login`, `/register`, `/packages`, `/onboarding` and `/dashboard/*`. Integration intake accepts `POST /api/intake/inbound` with a per-account bearer token; webhooks live at `/api/webhooks/whatsapp` and `/api/webhooks/gmail`; review and dispatch endpoints require the instructor to be signed in. Endpoint contracts live in [docs/architecture/api-contracts.md](docs/architecture/api-contracts.md).
+4. Run the test suite before opening a PR. From the host with a Python 3.12 environment and `requirements.txt` installed, use `python manage.py test`, or run it in Compose with `docker compose --profile postgres --profile fullstack run --rm backend python manage.py test`. `python scripts/test_webhooks.py` runs the webhook and dispatch suites specifically and prints a redacted summary. The suite proves the schema uniqueness rules, authenticated intake and replay behavior, webhook signatures and the 24-hour window, AI 3-option drafting, JWT/bcrypt auth, delegation defaults, revision-bound approvals, atomic reservations and dispatch recovery on both channels.
 
 Use `docker compose --profile postgres --profile fullstack down` to stop the services and preserve the named database volume.
 

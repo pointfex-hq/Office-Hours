@@ -3,28 +3,44 @@
 This guide is authoritative for implemented configuration. A4–A6 established
 the baseline (issue #9), B1–B2 added the inbound data service (issue #10),
 E1–E2 and E7–E8/E15/F5 added the dispatch authorization service (issue #11),
-and F10/F12 document deployment and recovery (issue #12). The project budget is
-zero additional service charges. PM approval is required before incurring
-costs.
+and F10/F12 document deployment and recovery (issue #12). Full-stack
+integration v2 adds the owner portal frontend, JWT/bcrypt authentication,
+packages and subscriptions, the AI 3-option drafting engine, the Gmail
+webhook and the provider send adapters. The project budget is zero additional
+service charges. PM approval is required before incurring costs.
+
+> Note for reconciliation: the original target was Render. The team has moved
+> deployment to **Dokploy**; this document follows Dokploy. Infrastructure
+> ownership stays with DevOps.
 
 ## 1. Project overview
 
-One Django service serves the instructor portal and the authenticated
-integration endpoints. `GET /health` reports readiness with a PostgreSQL
-probe. The messaging platform (`messaging` app) provides:
+One Django service serves the entire application: the server-rendered portal
+frontend (landing, authentication, packages, onboarding wizard, dashboard,
+review queue, settings), the JSON APIs behind it, and the provider webhooks.
+`GET /health` reports readiness with a PostgreSQL probe. The platform
+provides:
 
+- **Authentication** — bcrypt password hashing, JWT access + refresh sessions,
+  browser sessions for server-rendered pages, and strict guards on every
+  dashboard, credential, AI config and send endpoint.
 - **Inbound data service** — authenticated intake that persists each provider
-  message exactly once per channel, account and provider message ID.
-- **Review operations** — draft revisions, approvals bound to a revision,
-  dismissal and human takeover, behind instructor authentication.
-- **Dispatch authorization service** — per-channel delegation (review or
-  auto-send, allowlists, pause), one durable reservation per inbound message,
-  a state recheck immediately before dispatch, and reconciliation for
-  uncertain outcomes.
+  message exactly once per channel, account and provider message ID, plus
+  WhatsApp and Gmail webhook endpoints with signature verification.
+- **AI drafting** — three structured reply options per message (accept, reject,
+  neutral) with extracted variables and a recommended option, from OpenAI,
+  Gemini, Groq or OpenRouter — with a deterministic fallback when no key is set.
+- **Dispatch authorization service** — per-channel delegation (Review or
+  Autopilot), one durable reservation per inbound message, a state recheck
+  immediately before dispatch, WhatsApp 24-hour window enforcement and
+  reconciliation for uncertain outcomes.
+- **Onboarding compiler** — saves valid credentials encrypted and returns a
+  profile-specific automation script (webhook URL, events, dispatch profile).
 
-Django templates and WhiteNoise share this service. n8n owns the Gmail and
-WhatsApp workflows and their provider credentials; Django never holds
-provider secrets.
+Django templates and WhiteNoise serve the frontend from the same image; there
+is no separate frontend deployment or Node build step. n8n owns the Gmail and
+WhatsApp workflows and their provider credentials when used; the provider
+adapters can also submit directly with `DRY_RUN=false`.
 
 ## 2. Requirements
 
@@ -81,15 +97,29 @@ are recorded here.
 | N8N_DISPATCH_TOKEN | Bearer token authenticating Django to n8n | Backend | Secret | Optional at startup, required for live sends |
 | WHATSAPP_APP_SECRET | Meta app secret for X-Hub-Signature-256 webhook checks (B5) | Backend | Secret | Optional at startup, required for WhatsApp webhooks |
 | WHATSAPP_VERIFY_TOKEN | Meta webhook subscription challenge token (B5) | Backend | Secret | Optional at startup, required for WhatsApp webhooks |
+| GMAIL_WEBHOOK_SECRET | Shared secret for the Gmail Pub/Sub push endpoint | Backend | Secret | Optional at startup, required for Gmail pushes |
+| JWT_SECRET | JWT access/refresh signing (falls back to DJANGO_SECRET_KEY) | Backend | Secret | Optional |
+| CREDENTIALS_ENCRYPTION_KEY | Fernet key encrypting provider secrets at rest | Backend | Secret | Yes in production |
+| DRY_RUN | Simulate outbound provider sends while true | Backend | Public | Optional (default true) |
+| PUBLIC_BASE_URL | Public origin used to compile webhook callback URLs | Backend | Public | Yes for onboarding |
+| CORS_ALLOWED_ORIGINS | Browser origins allowed to call the JSON APIs, comma-separated | Backend | Public | Optional |
+| AI_PROVIDER | Drafting provider: openai, gemini, groq or openrouter | Backend | Public | Optional |
+| AI_MODEL | Model ID override for the selected provider | Backend | Public | Optional |
+| OPENAI_API_KEY | OpenAI drafting key | Backend | Secret | Optional |
+| GEMINI_API_KEY | Gemini drafting key | Backend | Secret | Optional |
+| GROQ_API_KEY | Groq drafting key | Backend | Secret | Optional |
+| OPENROUTER_API_KEY | OpenRouter drafting key | Backend | Secret | Optional |
 | POSTGRES_USER | Local database bootstrap role | Backend (local only) | Internal | Local only |
 | POSTGRES_DB | Local database name | Backend (local only) | Internal | Local only |
 | POSTGRES_PASSWORD | Local database bootstrap password | Backend (local only) | Secret | Local only |
 | POSTGRES_PORT | Compose loopback port mapping | Backend (local only) | Public | Local only |
 
 Django checks required configuration before serving and reports missing
-names only (never values). Gunicorn requires `PORT` at startup. When
-`N8N_DISPATCH_URL` is missing, dispatch fails closed: submissions record an
-unknown outcome and wait for reconciliation instead of dropping messages.
+names only (never values). Gunicorn requires `PORT` at startup. Without
+`N8N_DISPATCH_URL`, dispatch submits through the provider adapters; with
+`DRY_RUN=true` (the default) those submissions are recorded with synthetic
+provider IDs and nothing leaves the machine. Unknown outcomes after a lost
+acknowledgment are frozen until reconciled, never retried blindly.
 
 Integration intake tokens are generated per channel account and stored only
 as one-way digests (`messaging.models.ChannelAccount.issue_integration_token`).
@@ -148,16 +178,65 @@ races, restart recovery and the AT-06 recovery round on both channels. The
 Linux workflow repeats this sequence with disposable resources on PRs to
 `dev` or `main`.
 
-## 7. Deployment
+## 7. Deployment (Dokploy)
 
-Target: a single Render Free web service using the application root and
-`Dockerfile`. The image starts
-`gunicorn office_hours.wsgi:application --bind 0.0.0.0:$PORT`. Set the Render
-health path to `/health`. Run the migration step from section 5 against the
-intended database before serving dependent features; the image does not run
-migrations automatically. Compose is for local work and CI only — Vercel and
-Render do not deploy `docker-compose.yml`. Collect static files when portal
-assets are added.
+Target: one Dokploy application service built from this repository's root
+`Dockerfile`, plus a managed or compose-provisioned PostgreSQL 16 database.
+The image starts `gunicorn office_hours.wsgi:application --bind 0.0.0.0:$PORT`
+and serves the portal frontend, the JSON APIs and the provider webhooks from
+one origin.
+
+### 7.1 Dokploy service settings
+
+| Setting | Value |
+| --- | --- |
+| Source | Git repository `pointfex-hq/Office-Hours`, branch `dev` or the approved release tag |
+| Build pack | Dockerfile (root of the repository) |
+| Dockerfile path | `./Dockerfile` |
+| Port | `$PORT` (default 8000), internal port 8000 |
+| Health check path | `/health` |
+| Environment | All variables from section 4, set in Dokploy (never in the image) |
+| Volumes | None required on the app; PostgreSQL keeps its named volume or managed storage |
+| Restart policy | `unless-stopped` |
+
+Steps:
+
+1. Create a Dokploy project and add an **App → Dockerfile** service for the
+   repository. Set the branch to the tested `dev` commit or a release tag.
+2. Create the PostgreSQL 16 database (Dokploy database service or Neon) and
+   provision a dedicated role. Keep the connection string in Dokploy secrets.
+3. Enter every variable from section 4 in the service environment. Generate
+   `DJANGO_SECRET_KEY`, `JWT_SECRET`, `CREDENTIALS_ENCRYPTION_KEY`,
+   `GMAIL_WEBHOOK_SECRET`, `WHATSAPP_APP_SECRET` and
+   `WHATSAPP_VERIFY_TOKEN` with independent random values.
+4. Set `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` to the public domain and
+   `PUBLIC_BASE_URL` to `https://<your-domain>`.
+5. Bind a domain in Dokploy (HTTPS certificate is issued automatically) and
+   confirm `https://<your-domain>/health` returns 200.
+6. Run the migration step from section 5 **before** serving traffic:
+   `python manage.py migrate --noinput` in a one-off container or terminal
+   against the production database. The image does not migrate automatically.
+7. Register the provider webhooks (section 7.2) and verify with
+   `python scripts/test_webhooks.py` in a staging deployment before the
+   pilot.
+
+### 7.2 Provider webhook callback URLs
+
+| Provider | Callback URL to register | Verification |
+| --- | --- | --- |
+| Meta WhatsApp Cloud | `https://<your-domain>/api/webhooks/whatsapp` (or per-account `/api/webhooks/whatsapp/<phone_number_id>`) | GET challenge with `WHATSAPP_VERIFY_TOKEN`; POST verified via `X-Hub-Signature-256` |
+| Gmail Pub/Sub push | `https://<your-domain>/api/webhooks/gmail` | Shared secret header `X-Webhook-Secret` matched against `GMAIL_WEBHOOK_SECRET` |
+| Gmail polled/synced mail | `https://<your-domain>/api/webhooks/gmail/sync` | Integration bearer token per channel connection |
+| n8n dispatch (optional) | `N8N_DISPATCH_URL` points at the workflow | `N8N_DISPATCH_TOKEN` bearer |
+
+The onboarding wizard in the portal displays these URLs with one-click copy.
+
+### 7.3 Rollback and recovery
+
+Follow the operations runbook in section 10: pause channels, reconcile pending
+attempts, redeploy the previous image (schema is additive-first), then verify
+`/health` and `migrate --check`. Never reverse-apply migrations on
+production data.
 
 ## 8. External services
 
