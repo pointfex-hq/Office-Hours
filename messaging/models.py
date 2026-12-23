@@ -77,6 +77,12 @@ class ChannelAccount(models.Model):
         default=None,
         help_text="Override DRY_RUN for this connection. Null follows the environment.",
     )
+    sync_marker = models.CharField(
+        max_length=32,
+        blank=True,
+        default="",
+        help_text="Unix timestamp of the last completed mailbox poll.",
+    )
     mode = models.CharField(
         max_length=20,
         choices=Mode.choices,

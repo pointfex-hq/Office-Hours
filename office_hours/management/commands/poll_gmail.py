@@ -1,0 +1,127 @@
+"""Poll a Gmail connection and run new mail through the full pipeline.
+
+Each invocation ingests messages newer than the account's sync marker,
+generates the three-option drafts and lets autopilot dispatch eligible
+replies. Run it on an interval (cron, task scheduler) or use ``--watch``.
+
+    python manage.py poll_gmail --user demo --watch --interval 120
+"""
+import json
+import os
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+from django.contrib.auth import get_user_model
+from django.core.management.base import BaseCommand, CommandError
+from django.utils import timezone
+
+from messaging.models import Channel, ChannelAccount
+
+
+def gmail_access_token(credentials):
+    request = urllib.request.Request(
+        "https://oauth2.googleapis.com/token",
+        data=urllib.parse.urlencode({
+            "client_id": credentials.get("client_id", ""),
+            "client_secret": credentials.get("client_secret", ""),
+            "refresh_token": credentials.get("refresh_token", ""),
+            "grant_type": "refresh_token",
+        }).encode(),
+        method="POST",
+    )
+    return json.loads(urllib.request.urlopen(request, timeout=15).read().decode())["access_token"]
+
+
+def list_message_ids(token, after_epoch):
+    query = urllib.parse.urlencode({
+        "q": "in:inbox after:%d" % after_epoch,
+        "maxResults": "25",
+    })
+    request = urllib.request.Request(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages?" + query,
+        headers={"Authorization": "Bearer " + token},
+    )
+    body = json.loads(urllib.request.urlopen(request, timeout=15).read().decode())
+    return [item["id"] for item in body.get("messages", [])]
+
+
+def fetch_message(token, message_id):
+    request = urllib.request.Request(
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages/"
+        + message_id
+        + "?format=metadata&metadataHeaders=From&metadataHeaders=To"
+        + "&metadataHeaders=Subject&metadataHeaders=Message-ID",
+        headers={"Authorization": "Bearer " + token},
+    )
+    return json.loads(urllib.request.urlopen(request, timeout=15).read().decode())
+
+
+class Command(BaseCommand):
+    help = "Poll Gmail connections and run new inbound mail through the pipeline."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--user", help="Limit to one owner (username or email)")
+        parser.add_argument("--watch", action="store_true", help="Keep polling forever")
+        parser.add_argument("--interval", type=int, default=120, help="Seconds between polls")
+
+    def handle(self, *args, **options):
+        accounts = ChannelAccount.objects.filter(
+            channel=Channel.GMAIL, connected=True
+        ).select_related("owner")
+        if options.get("user"):
+            lookup = options["user"]
+            accounts = accounts.filter(owner__username=lookup) | accounts.filter(
+                owner__email__iexact=lookup
+            )
+        accounts = list(accounts)
+        if not accounts:
+            raise CommandError("No connected Gmail accounts match")
+
+        while True:
+            for account in accounts:
+                try:
+                    self.poll_account(account)
+                except Exception as error:  # a poll failure must never kill the loop
+                    self.stderr.write(f"[{account.account_ref}] poll failed: {error}")
+            if not options.get("watch"):
+                break
+            time.sleep(max(30, options["interval"]))
+
+    def poll_account(self, account):
+        from ai.drafting import on_inbound
+        from messaging.crypto import CryptoError, decrypt_text
+        from messaging.services import gmail as gmail_service
+
+        try:
+            credentials = json.loads(decrypt_text(account.credentials_ciphertext) or "{}")
+        except (CryptoError, ValueError):
+            self.stderr.write(f"[{account.account_ref}] no usable credentials")
+            return
+        if not credentials.get("refresh_token"):
+            self.stderr.write(f"[{account.account_ref}] missing refresh token")
+            return
+
+        token = gmail_access_token(credentials)
+        try:
+            after_epoch = int(account.sync_marker)
+        except (TypeError, ValueError):
+            after_epoch = int(time.time()) - 3600
+        message_ids = list_message_ids(token, after_epoch)
+
+        ingested = 0
+        for message_id in message_ids:
+            resource = fetch_message(token, message_id)
+            _inbound, created = gmail_service.ingest_gmail_message(resource, account=account)
+            if created:
+                ingested += 1
+                on_inbound(_inbound)
+
+        account.sync_marker = str(int(time.time()))
+        account.save(update_fields=["sync_marker"])
+        if message_ids:
+            self.stdout.write(
+                f"[{account.account_ref}] scanned {len(message_ids)}, "
+                f"ingested {ingested} new message(s)"
+            )
