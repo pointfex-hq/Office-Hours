@@ -1,16 +1,27 @@
 {
   "name": "office-hours-frontend",
   "version": "0.2.0",
-  "description": "Office Hours — Private Instructor Correspondence Desk (Team Argon Frontend)",
+  "description": "Office Hours workspace for Gmail and WhatsApp Business",
   "private": true,
   "scripts": {
-    "start": "npx serve . -l 4173",
-    "test": "npx playwright test",
-    "test:a11y": "npx playwright test tests/a11y.spec.js"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "serve out -l 3000",
+    "test": "playwright test --config playwright.product.config.js",
+    "test:legacy": "playwright test --config playwright.config.js",
+    "test:a11y": "playwright test --config playwright.product.config.js --grep accessibility",
+    "start:legacy": "serve . -l 4173"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.0",
     "@playwright/test": "^1.49.0",
     "serve": "^14.2.4"
+  },
+  "dependencies": {
+    "@fontsource-variable/fraunces": "5.3.2",
+    "@fontsource-variable/instrument-sans": "5.3.1",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

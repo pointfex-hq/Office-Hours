@@ -1,38 +1,35 @@
-# Office Hours — Frontend (Team Argon)
+# Office Hours frontend
 
-Private instructor correspondence desk for **Office Hours** (10-day AI pilot: 1 instructor, 1 course, Gmail + WhatsApp Business).
-Built with semantic HTML5, hand-written modern CSS, and vanilla ES modules with zero runtime dependencies.
+The Next.js App Router and JavaScript frontend uses a browser-local demo workspace. The landing page links to a ready-to-use sample workspace and a separate registration walkthrough.
 
-## Quick Start
+## Run locally
 
-```bash
-npm install
-npm start
+Use Node.js 22 and npm from this directory.
+
+```sh
+npm ci
+npm run dev
 ```
 
-Open `http://localhost:4173` in your browser.
+Open [localhost:3000](http://localhost:3000) and select **Explore the demo**. To go through onboarding, choose a package, create a demo profile, then use **Fill sample details** in the channel guide.
 
-- **Demo sign-in:** `elena.vance@university.edu` / `officehours2026`
-- **Dev Fixture Switcher (mock mode only):** `http://localhost:4173/#/dev`
+| Area | Routes |
+| --- | --- |
+| Public | `/`, `/sign-up/`, `/sign-in/` |
+| Workspace | `/workspace/`, `/workspace/plans/`, `/workspace/setup/`, `/workspace/channels/` |
+| Review | `/workspace/inbox/`, `/workspace/preview/`, `/workspace/activity/` |
+| Configuration | `/workspace/behavior/`, `/workspace/voice/`, `/workspace/knowledge/`, `/workspace/settings/` |
 
-## Testing (Playwright + Axe Accessibility)
+Sample accounts, replies, connection status and audit events are stored in the browser for this demo. Sample passwords and access tokens are discarded. Package selection is free in the demo, and approvals or Autopilot record only simulated deliveries. The BRR Tokens counter uses a provisional demo rule of one token per sample draft set generated in **Reply preview**.
 
-```bash
-# Install Chromium if not already installed:
+## Check the production export
+
+```sh
+npm run build
 npx playwright install chromium
-
-# Run all E2E + accessibility tests (360px & 1280px):
 npm test
-
-# Run only accessibility scans (light & dark themes on every route):
-npm run test:a11y
 ```
 
-## Project Structure
+The build exports static files to `out/`. Run `npm start` to inspect the export directly. Playwright starts its own preview server on port 3000. Its tests cover account setup, both channels, approval, Autopilot, pause, expired reply windows, knowledge and accessibility at 360px and 1440px.
 
-- `index.html` — Semantic shell, inline SVG sprite, config (`BASE_PATH`, `API_MODE`, `API_BASE_URL`)
-- `src/css/` — `tokens.css`, `themes.css`, `base.css`, `layout.css`, `components.css`, `pages.css`
-- `src/js/` — `app.js`, `router.js`, `store.js`, `ui/`, `pages/`, `utils/`
-- `src/api/` — `endpoints.js` (single path map), `client.js` (mock/live switcher + CSRF), `mock.js`, `fixtures/*.json`
-- `docs/` — `API_CONTRACT.md` (proposed endpoints), `DESIGN_SYSTEM.md`, `HANDOFF.md`
-- `tests/` — Playwright functional & `@axe-core/playwright` accessibility specs
+The original pilot from `abed-frontend` remains available via `npm run start:legacy` on port 4173 and `npm run test:legacy`. Its fixtures and icon sprite also supply the new workspace.
