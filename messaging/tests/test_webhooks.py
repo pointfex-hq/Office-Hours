@@ -12,9 +12,11 @@ import json
 import os
 import threading
 import time
+import unittest
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import Client, TestCase, TransactionTestCase
 
 from messaging.models import Channel, InboundMessage, OutboundReservation
@@ -327,6 +329,9 @@ class SingleSendReservationTests(TransactionTestCase):
         self.draft = draft
         self.approval = approvals.approve(inbound, draft.revision, actor=self.owner)
 
+    @unittest.skipUnless(
+        connection.vendor == "postgresql", "row-lock arbitration requires PostgreSQL"
+    )
     def test_two_simultaneous_approvals_submit_once(self):
         from messaging.adapters import RecordingAdapter
 

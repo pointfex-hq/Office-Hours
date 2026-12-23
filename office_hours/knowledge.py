@@ -1,7 +1,5 @@
 import re
 
-from django.contrib.postgres.search import SearchVector
-
 from messaging.models import AuditEvent, KnowledgeState
 from messaging.services.approvals import save_draft
 
@@ -63,9 +61,19 @@ def prepare_draft(inbound):
         topic = reason
         reason = "topic_disabled"
         if account.allowlist.filter(kind="topic", value=topic).exists():
-            source = Section.objects.filter(owner=account.owner, topic=topic, state="published").annotate(
-                search=SearchVector("topic", "title", "body", config="english")
-            ).filter(search=topic).first()
+            from django.db import connection
+
+            sections = Section.objects.filter(
+                owner=account.owner, topic=topic, state="published"
+            )
+            if connection.vendor == "postgresql":
+                from django.contrib.postgres.search import SearchVector
+
+                source = sections.annotate(
+                    search=SearchVector("topic", "title", "body", config="english")
+                ).filter(search=topic).first()
+            else:
+                source = sections.first()
             reason = "no_evidence"
             if source:
                 style = active(account.owner, "style")

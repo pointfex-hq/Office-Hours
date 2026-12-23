@@ -5,8 +5,9 @@ parallel claims cannot both submit, and actor, policy and evidence versions
 are saved on the claim.
 """
 import threading
+import unittest
 
-from django.db import connections
+from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase
 
 from messaging.models import OutboundReservation
@@ -80,6 +81,9 @@ class ConcurrentClaimTests(TransactionTestCase):
         make_draft(self.inbound)
         approve_latest(self.inbound, self.owner)
 
+    @unittest.skipUnless(
+        connection.vendor == "postgresql", "row-lock arbitration requires PostgreSQL"
+    )
     def test_parallel_claims_yield_exactly_one_winner(self):
         outcomes = []
         barrier = threading.Barrier(2, timeout=10)

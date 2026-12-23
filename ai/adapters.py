@@ -55,11 +55,15 @@ def normalize_contract(raw, *, generator):
     variables = raw.get("variables") or {}
     if not isinstance(variables, dict):
         variables = {}
-    clean_variables = {
-        key: str(value)[:120]
-        for key, value in variables.items()
-        if str(key).isidentifier()
-    }
+    clean_variables = {}
+    for key, value in variables.items():
+        if not str(key).isidentifier():
+            continue
+        text = str(value)[:120]
+        # A model echoing its own placeholder has extracted nothing.
+        if VARIABLE_PATTERN.fullmatch(text.strip()):
+            text = ""
+        clean_variables[key] = text
     for required in ("name", "date", "time"):
         clean_variables.setdefault(required, "")
     return {
@@ -214,6 +218,7 @@ class HttpChatAdapter:
         return {
             "Content-Type": "application/json",
             "Authorization": f"Bearer {self._api_key()}",
+            "User-Agent": "office-hours-ai/1.0",
         }
 
     def _payload(self, prompt):
@@ -242,7 +247,7 @@ class HttpChatAdapter:
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
                 body = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URllibError, TimeoutError, OSError, ValueError) as error:
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
             raise AIError(f"{self.name} request failed: {error}") from error
         try:
             content = body["choices"][0]["message"]["content"]

@@ -73,7 +73,9 @@ class PrecheckTests(TestCase):
         self.submit_expecting("new_inbound")
 
     def test_prior_manual_response_holds_stale_work(self):
-        self.inbound.conversation.manual_response_at = timezone.now()
+        self.inbound.conversation.manual_response_at = (
+            timezone.now() + timezone.timedelta(seconds=1)
+        )
         self.inbound.conversation.save(update_fields=["manual_response_at"])
         self.submit_expecting("manual_response")
 

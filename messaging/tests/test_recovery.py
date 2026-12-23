@@ -8,8 +8,9 @@ acknowledgment) passes on both channel adapters with dispatch counts and
 audit records.
 """
 import threading
+import unittest
 
-from django.db import connections
+from django.db import connection, connections
 from django.test import TestCase, TransactionTestCase
 
 from messaging.adapters import RecordingAdapter
@@ -122,6 +123,9 @@ class ConcurrentApprovalTests(TransactionTestCase):
         make_draft(self.inbound)
         approve_latest(self.inbound, self.owner)
 
+    @unittest.skipUnless(
+        connection.vendor == "postgresql", "row-lock arbitration requires PostgreSQL"
+    )
     def test_concurrent_approvals_yield_one_submission(self):
         adapter = RecordingAdapter()
         barrier = threading.Barrier(2, timeout=10)

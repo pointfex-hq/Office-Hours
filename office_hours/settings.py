@@ -1,5 +1,6 @@
 """Django configuration for the single-service instructor portal."""
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -34,9 +35,20 @@ try:
     db = dj_database_url.config(conn_health_checks=True)
 except (ValueError, TypeError, KeyError):
     raise ImproperlyConfigured("Invalid DATABASE_URL") from None
-if db.get("ENGINE") != "django.db.backends.postgresql" or not db.get("NAME"):
+if db.get("ENGINE") not in ("django.db.backends.postgresql", "django.db.backends.sqlite3"):
+    raise ImproperlyConfigured("DATABASE_URL must be PostgreSQL (production) or SQLite (quick local runs)")
+if db.get("ENGINE") == "django.db.backends.postgresql" and not db.get("NAME"):
     raise ImproperlyConfigured("A PostgreSQL DATABASE_URL is required")
-db.setdefault("OPTIONS", {}).setdefault("connect_timeout", 5)
+if db.get("ENGINE") == "django.db.backends.postgresql":
+    db.setdefault("OPTIONS", {}).setdefault("connect_timeout", 5)
+else:
+    import sys
+
+    if "test" not in sys.argv:
+        sys.stderr.write(
+            "NOTE: running on SQLite. Use PostgreSQL (docker compose --profile postgres) "
+            "for CI parity and production.\n"
+        )
 DATABASES = {"default": db}
 
 INSTALLED_APPS = [
@@ -94,6 +106,13 @@ CREDENTIALS_ENCRYPTION_KEY = os.getenv("CREDENTIALS_ENCRYPTION_KEY", "")
 
 # Outbound provider calls are simulated while DRY_RUN is true (the default).
 DRY_RUN = os.getenv("DRY_RUN", "true").strip().lower() not in ("false", "0", "no")
+if "test" in sys.argv:
+    # Tests must never reach real providers, whatever the environment says.
+    os.environ["DRY_RUN"] = "true"
+    DRY_RUN = True
+    # Tests use the deterministic drafting engine; live providers are
+    # exercised explicitly through scripts/verification runs instead.
+    os.environ["AI_PROVIDER"] = ""
 
 # Public origin used when compiling webhook callback URLs for onboarding.
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")

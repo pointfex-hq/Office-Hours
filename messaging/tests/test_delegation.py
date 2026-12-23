@@ -108,6 +108,7 @@ class DelegationTests(TestCase):
         self.assertEqual(response.status_code, 200)
         account.refresh_from_db()
         self.assertEqual(
-            [e.value for e in account.allowlist.filter(kind="sender")], ["student-1", "*"]
+            sorted(e.value for e in account.allowlist.filter(kind="sender")),
+            sorted(["student-1", "*"]),
         )
         self.assertEqual([e.value for e in account.allowlist.filter(kind="topic")], ["format"])
