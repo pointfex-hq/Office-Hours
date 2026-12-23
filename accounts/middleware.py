@@ -21,6 +21,9 @@ class JWTAuthenticationMiddleware:
             try:
                 request.user = user_from_token(token)
                 request._jwt_authenticated = True
+                # Bearer tokens are not sent automatically by browsers, so
+                # cookie-based CSRF protection does not apply to these calls.
+                request._dont_enforce_csrf_checks = True
             except TokenError:
                 request.user = AnonymousUser()
                 request._jwt_invalid = True

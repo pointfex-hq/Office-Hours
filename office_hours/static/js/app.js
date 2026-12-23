@@ -151,12 +151,12 @@
   function initAuthForm(kind) {
     var form = document.querySelector("[data-auth-form]");
     if (!form) return;
-    var alertSlot = form.querySelector("[data-form-alert]");
+    var alertSlot = document.querySelector("[data-form-alert]");
     form.addEventListener("submit", async function (event) {
       event.preventDefault();
-      alertSlot.innerHTML = "";
-      var email = form.email.value.trim();
-      var password = form.password.value;
+      if (alertSlot) alertSlot.innerHTML = "";
+      var email = form.elements["email"].value.trim();
+      var password = form.elements["password"].value;
       var valid = true;
       fieldError(form, "email", "");
       fieldError(form, "password", "");
@@ -166,7 +166,7 @@
       } else if (!password) {
         fieldError(form, "password", "Password is required"); valid = false;
       }
-      if (kind === "register" && form.name.value.trim().length === 0) {
+      if (kind === "register" && form.elements["name"].value.trim().length === 0) {
         fieldError(form, "name", "Tell us what to call you"); valid = false;
       }
       if (!valid) return;
@@ -174,14 +174,18 @@
       setLoading(button, true);
       try {
         var payload = { email: email, password: password };
-        if (kind === "register") payload.name = form.name.value.trim();
+        if (kind === "register") payload.name = form.elements["name"].value.trim();
         var result = await api("/api/auth/" + (kind === "register" ? "register" : "login"), {
           body: payload, noRedirect: true
         });
         storeTokens(result);
         window.location.href = kind === "register" ? "/packages" : "/dashboard";
       } catch (error) {
-        alertSlot.innerHTML = '<div class="alert alert-error">' + escapeHtml(error.message) + "</div>";
+        if (alertSlot) {
+          alertSlot.innerHTML = '<div class="alert alert-error">' + escapeHtml(error.message) + "</div>";
+        } else {
+          toast(error.message, "error");
+        }
         setLoading(button, false);
       }
     });
@@ -662,12 +666,12 @@
     var accountSummary = root.querySelector("[data-account-summary]");
 
     api("/api/ai-behavior").then(function (data) {
-      behaviorForm.persona.value = data.persona || "";
-      behaviorForm.tone.value = data.tone || "";
-      behaviorForm.knowledge_base_text.value = data.knowledge_base_text || "";
-      behaviorForm.senders.value = (data.allowlist.senders || []).join(", ");
-      behaviorForm.topics.value = (data.allowlist.topics || []).join(", ");
-      behaviorForm.exception_rules.value = (data.exception_rules || []).join(", ");
+      behaviorForm.elements["persona"].value = data.persona || "";
+      behaviorForm.elements["tone"].value = data.tone || "";
+      behaviorForm.elements["knowledge_base_text"].value = data.knowledge_base_text || "";
+      behaviorForm.elements["senders"].value = (data.allowlist.senders || []).join(", ");
+      behaviorForm.elements["topics"].value = (data.allowlist.topics || []).join(", ");
+      behaviorForm.elements["exception_rules"].value = (data.exception_rules || []).join(", ");
     }).catch(function (error) { toast(error.message, "error"); });
 
     behaviorForm.addEventListener("submit", async function (event) {
@@ -677,14 +681,14 @@
       try {
         await api("/api/ai-behavior/save", {
           body: {
-            persona: behaviorForm.persona.value,
-            tone: behaviorForm.tone.value,
-            knowledge_base_text: behaviorForm.knowledge_base_text.value,
+            persona: behaviorForm.elements["persona"].value,
+            tone: behaviorForm.elements["tone"].value,
+            knowledge_base_text: behaviorForm.elements["knowledge_base_text"].value,
             allowlist: {
-              senders: behaviorForm.senders.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
-              topics: behaviorForm.topics.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+              senders: behaviorForm.elements["senders"].value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+              topics: behaviorForm.elements["topics"].value.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
             },
-            exception_rules: behaviorForm.exception_rules.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
+            exception_rules: behaviorForm.elements["exception_rules"].value.split(",").map(function (s) { return s.trim(); }).filter(Boolean)
           }
         });
         toast("AI behavior saved", "success");
@@ -732,9 +736,9 @@
       try {
         await api("/api/sections/save", {
           body: {
-            topic: sectionForm.topic.value,
-            title: sectionForm.title.value,
-            body: sectionForm.body.value
+            topic: sectionForm.elements["topic"].value,
+            title: sectionForm.elements["title"].value,
+            body: sectionForm.elements["body"].value
           }
         });
         toast("Section saved", "success");

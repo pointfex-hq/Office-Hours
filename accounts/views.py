@@ -4,6 +4,7 @@ import re
 
 from django.contrib.auth import authenticate, get_user_model
 from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_safe
 
 from accounts.models import AIBehaviorConfig, Profile
@@ -39,6 +40,7 @@ def _identity(user):
     }
 
 
+@csrf_exempt
 @require_POST
 def register(request):
     payload = _body(request)
@@ -74,6 +76,7 @@ def register(request):
     return JsonResponse({"user": _identity(user), **tokens}, status=201)
 
 
+@csrf_exempt
 @require_POST
 def login(request):
     payload = _body(request)
@@ -97,6 +100,7 @@ def login(request):
     return JsonResponse({"user": _identity(user), **issue_token_pair(user)})
 
 
+@csrf_exempt
 @require_POST
 def refresh(request):
     payload = _body(request) or {}
