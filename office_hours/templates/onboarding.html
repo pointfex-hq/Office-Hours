@@ -25,35 +25,47 @@
           <h2 style="font-size:1.35rem">Guided tutorial</h2>
           <div class="tutorial-step">
             <span class="step-index">Step 1</span>
-            <h3>Create a Meta App</h3>
-            <p class="muted">In developers.facebook.com, create a business-type app and add the <strong>WhatsApp</strong> product. This gives you the Business Account ID and a test phone number.</p>
+            <h3>Create a Meta app</h3>
+            <p class="muted">At developers.facebook.com open <strong>My Apps → Create App</strong>, choose the <strong>Business</strong> type and add the <strong>WhatsApp</strong> product. When prompted, pick "Access the WhatsApp Business Platform".</p>
           </div>
           <div class="tutorial-step">
             <span class="step-index">Step 2</span>
-            <h3>Copy your identifiers</h3>
-            <p class="muted">From the WhatsApp Getting Started panel, collect the <strong>Phone Number ID</strong> (this is your account ID below) and the <strong>Business Account ID</strong>.</p>
+            <h3>API Setup: connect a Messaging account</h3>
+            <p class="muted">Open <strong>App Dashboard → WhatsApp → API Setup</strong> and click <strong>Start using the API</strong>. Under <strong>Messaging account</strong> select an existing account or choose <strong>Create a WhatsApp Business account</strong>. The panel then shows your <strong>Phone Number ID</strong> (the account ID below), the test number and the Messaging account ID — record all three.</p>
+            <div class="copy-field"><code>Phone Number ID = the "Phone Number ID (account ID)" field below</code></div>
           </div>
           <div class="tutorial-step">
             <span class="step-index">Step 3</span>
             <h3>Create a permanent access token</h3>
-            <p class="muted">In Meta Business settings, create a system user token with <code>whatsapp_business_messaging</code> permission and no expiry.</p>
+            <p class="muted">The token in the API Setup panel is temporary and expires within about a day. For a durable token go to <strong>business.facebook.com → Business Settings → Users → System users</strong>:</p>
+            <p class="muted">1. Click <strong>+ Add</strong>, name the user (for example <code>office-hours-bot</code>), role <strong>Admin</strong>.<br>
+            2. Select it, click <strong>Assign assets</strong> and assign <strong>your app</strong> (toggle <em>Manage app</em>) and <strong>your WhatsApp account</strong> (toggle <em>Manage WhatsApp Business accounts</em>), both full control.<br>
+            3. Click <strong>Generate token</strong>, select your app, set <strong>Token expiration: 60 days</strong>, tick <code>business_management</code>, <code>whatsapp_business_messaging</code> and <code>whatsapp_business_management</code>.<br>
+            4. Copy the token immediately — it is shown only once. Set a reminder to regenerate before it expires.</p>
           </div>
           <div class="tutorial-step">
             <span class="step-index">Step 4</span>
+            <h3>Copy the App Secret</h3>
+            <p class="muted"><strong>App Dashboard → App Settings → Basic → App Secret</strong> (click to reveal). The server uses it to verify <code>X-Hub-Signature-256</code> on every webhook call; unsigned or forged calls are rejected with 403.</p>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 5</span>
+            <h3>Choose a verify token</h3>
+            <p class="muted">Invent any random string and enter the <strong>same value</strong> in the "Verify token" field below and in the Meta webhook configuration in the next step.</p>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 6</span>
             <h3>Register the webhook callback</h3>
-            <p class="muted">In the App Dashboard under WhatsApp → Configuration, paste the callback URL and verify token, then subscribe to the <strong>messages</strong> field.</p>
+            <p class="muted"><strong>App Dashboard → WhatsApp → Configuration → Webhook → Edit</strong> (apps created through the "Connect with customers through WhatsApp" use case keep this under <strong>Use cases → Customize → Configuration</strong>). Paste the callback URL and your verify token, click <strong>Verify and save</strong>, then under <strong>Webhook fields</strong> subscribe to <strong>messages</strong> — it carries inbound messages and delivery statuses, which the platform separates automatically.</p>
             <div class="copy-field">
               <code data-callback-url></code>
               <button class="btn btn-small btn-secondary" type="button" data-copy="[data-callback-url]">Copy</button>
             </div>
-            <div class="copy-field">
-              <code>Verify token: the value you enter as WHATSAPP_VERIFY_TOKEN on the server</code>
-            </div>
           </div>
           <div class="tutorial-step">
-            <span class="step-index">Step 5</span>
-            <h3>Copy the App Secret</h3>
-            <p class="muted">App Settings → Basic → App Secret. It signs every webhook call with <code>X-Hub-Signature-256</code>; unsigned calls are rejected with 403.</p>
+            <span class="step-index">Local testing</span>
+            <h3>Meta requires a public HTTPS URL</h3>
+            <p class="muted"><code>http://localhost:8000</code> will never verify. For local work, run a tunnel (for example <code>ngrok http 8000</code>) and register <code>https://<tunnel>/api/webhooks/whatsapp/<phone_number_id></code>. Credentials, test connection and DRY_RUN sends all work without it.</p>
           </div>
         </article>
 
@@ -74,6 +86,7 @@
                   <input class="input" id="wa-token" type="password" data-cred-field="access_token" autocomplete="off">
                   <button class="reveal-btn" type="button" data-reveal="wa-token">Show</button>
                 </div>
+                <div class="hint">System user token (60-day expiry). The temporary API Setup token is only for quick tests.</div>
               </div>
               <div class="field">
                 <label for="wa-verify">Verify token</label>
@@ -81,6 +94,7 @@
                   <input class="input" id="wa-verify" type="password" data-cred-field="verify_token" autocomplete="off">
                   <button class="reveal-btn" type="button" data-reveal="wa-verify">Show</button>
                 </div>
+                <div class="hint">Your own random string — it must match the Verify token in the Meta webhook configuration.</div>
               </div>
               <div class="field">
                 <label for="wa-secret">App secret</label>
@@ -116,31 +130,39 @@
           <div class="tutorial-step">
             <span class="step-index">Step 1</span>
             <h3>Create a Google Cloud project</h3>
-            <p class="muted">In console.cloud.google.com, create a project and enable the <strong>Gmail API</strong>.</p>
+            <p class="muted">At console.cloud.google.com create a project, then <strong>APIs & Services → Library</strong> and enable the <strong>Gmail API</strong>.</p>
           </div>
           <div class="tutorial-step">
             <span class="step-index">Step 2</span>
-            <h3>Create an OAuth client</h3>
-            <p class="muted">APIs & Services → Credentials → Create OAuth client ID (Web application). Copy the <strong>Client ID</strong> and <strong>Client Secret</strong>.</p>
+            <h3>Configure the OAuth consent screen</h3>
+            <p class="muted"><strong>APIs & Services → OAuth consent screen</strong>: user type <strong>External</strong>, app name and your email, save. While the app stays in <strong>Testing</strong> status, add your instructor Gmail address under <strong>Test users</strong> — otherwise Google blocks sign-in with "access blocked: app not verified". Publishing is not required for the pilot.</p>
           </div>
           <div class="tutorial-step">
             <span class="step-index">Step 3</span>
-            <h3>Authorize the mailbox</h3>
-            <p class="muted">Run the consent flow with the <code>gmail.modify</code> scope for the authorized address, then copy the <strong>Refresh Token</strong>.</p>
+            <h3>Create the OAuth client ID</h3>
+            <p class="muted"><strong>APIs & Services → Credentials → Create OAuth client ID</strong>, application type <strong>Web application</strong>. Fill both URI sections using the <strong>+ ADD URI</strong> buttons:</p>
+            <div class="copy-field"><code>Authorised JavaScript origins: http://localhost:8000 and http://127.0.0.1:8000</code></div>
+            <div class="copy-field"><code>Authorised redirect URIs: https://developers.google.com/oauthplayground</code></div>
+            <p class="muted">Save the <strong>Client ID</strong> and <strong>Client Secret</strong> shown on creation. Only <code>localhost</code>/<code>127.0.0.1</code> may use <code>http://</code>; every other URI must be HTTPS.</p>
           </div>
           <div class="tutorial-step">
             <span class="step-index">Step 4</span>
-            <h3>Register the push endpoint</h3>
-            <p class="muted">Register the callback below as the Pub/Sub push endpoint for the mailbox, or poll it with the sync endpoint.</p>
+            <h3>Mint the refresh token</h3>
+            <p class="muted">Open <strong>developers.google.com/oauthplayground</strong>: click the gear icon, tick <em>Use your own OAuth access tokens</em> and paste your Client ID and Secret. In the left list select <strong>Gmail API v1</strong> and the scope <code>https://www.googleapis.com/auth/gmail.modify</code>, then <strong>Authorize APIs</strong> with the instructor mailbox and <strong>Exchange authorization code for tokens</strong>. Copy the <strong>Refresh token</strong> (starts with <code>1//</code>). The <code>gmail.modify</code> scope is what allows reading mail and replying in-thread.</p>
+          </div>
+          <div class="tutorial-step">
+            <span class="step-index">Step 5</span>
+            <h3>Register the push endpoint (optional)</h3>
+            <p class="muted">Register the callback below as the Pub/Sub push endpoint for the mailbox and send the shared secret from <code>GMAIL_WEBHOOK_SECRET</code> in the <code>X-Webhook-Secret</code> header, or skip pushes and poll the sync endpoint with a Gmail message resource.</p>
             <div class="copy-field">
               <code data-callback-url-gmail></code>
               <button class="btn btn-small btn-secondary" type="button" data-copy="[data-callback-url-gmail]">Copy</button>
             </div>
           </div>
           <div class="tutorial-step">
-            <span class="step-index">Step 5</span>
+            <span class="step-index">Step 6</span>
             <h3>Threaded replies</h3>
-            <p class="muted">Replies are sent with <code>In-Reply-To</code> and <code>References</code> headers so they stay in the original thread.</p>
+            <p class="muted">Replies are sent with <code>In-Reply-To</code> and <code>References</code> headers so they stay in the original thread. Self-mail, mailing lists, bounces and automatic replies are suppressed before drafting.</p>
           </div>
         </article>
 
@@ -172,6 +194,7 @@
                   <input class="input" id="gm-refresh" type="password" data-cred-field="refresh_token" autocomplete="off">
                   <button class="reveal-btn" type="button" data-reveal="gm-refresh">Show</button>
                 </div>
+                <div class="hint">From the OAuth Playground exchange (starts with 1//). The gmail.modify scope covers reading and in-thread replies.</div>
               </div>
               <div class="action-bar">
                 <button class="btn btn-primary" type="submit" data-save-credentials>Save credentials</button>
