@@ -37,12 +37,30 @@ def generate_bundle(inbound, *, adapter=None, behavior=None, force=False):
 
         behavior, _ = AIBehaviorConfig.objects.get_or_create(user=inbound.account.owner)
     adapter = adapter or get_adapter()
-    result = adapter.generate(
-        message=inbound.text,
-        channel=inbound.account.channel,
-        behavior=behavior,
-        evidence=evidence_snippets(inbound),
-    )
+    evidence = evidence_snippets(inbound)
+    generator_note = ""
+    try:
+        result = adapter.generate(
+            message=inbound.text,
+            channel=inbound.account.channel,
+            behavior=behavior,
+            evidence=evidence,
+        )
+    except Exception as error:
+        # A provider outage must never block the review queue: fall back to
+        # the deterministic engine and record why.
+        from ai.adapters import AIError, DeterministicAdapter
+
+        if isinstance(error, AIError):
+            result = DeterministicAdapter().generate(
+                message=inbound.text,
+                channel=inbound.account.channel,
+                behavior=behavior,
+                evidence=evidence,
+            )
+            generator_note = f" fallback=provider_error:{str(error)[:80]}"
+        else:
+            raise
     bundle, _created = DraftBundle.objects.update_or_create(
         inbound=inbound,
         defaults={
@@ -61,7 +79,7 @@ def generate_bundle(inbound, *, adapter=None, behavior=None, force=False):
     AuditEvent.objects.create(
         inbound=inbound,
         action="ai.generate",
-        detail=f"generator={result['generator']} recommended={result['recommended_option']}",
+        detail=f"generator={result['generator']} recommended={result['recommended_option']}{generator_note}",
     )
     return bundle, True
 

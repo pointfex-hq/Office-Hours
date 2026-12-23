@@ -277,6 +277,12 @@ def ai_behavior(request):
     if denied:
         return denied
     behavior, _ = AIBehaviorConfig.objects.get_or_create(user=request.user)
+    from ai.adapters import DeterministicAdapter, get_adapter
+
+    import os
+
+    adapter = get_adapter()
+    provider = adapter.name if not isinstance(adapter, DeterministicAdapter) else "deterministic (no API key configured)"
     return JsonResponse(
         {
             "persona": behavior.persona,
@@ -285,6 +291,8 @@ def ai_behavior(request):
             "allowlist": behavior.effective_allowlist(),
             "exception_rules": behavior.effective_exceptions(),
             "updated_at": behavior.updated_at.isoformat(),
+            "ai_provider": provider,
+            "ai_model": os.getenv("AI_MODEL", "") or ("openai/gpt-oss-20b" if provider == "groq" else ""),
         }
     )
 
@@ -313,6 +321,17 @@ def ai_behavior_save(request):
     if isinstance(exceptions, list):
         behavior.exception_rules_json = [str(e)[:64] for e in exceptions][:50]
     behavior.save()
+    # The allowlist governs live autopilot: propagate it to every connection.
+    from messaging.services import delegation as delegation_service
+
+    if isinstance(allowlist, dict):
+        for account in request.user.channel_accounts.all():
+            delegation_service.set_allowlist(
+                account, "sender", behavior.allowlist_json["senders"], request.user
+            )
+            delegation_service.set_allowlist(
+                account, "topic", behavior.allowlist_json["topics"], request.user
+            )
     AuditEvent.objects.create(actor=request.user, action="ai.behavior_saved", detail="")
     return JsonResponse({"saved": True})
 

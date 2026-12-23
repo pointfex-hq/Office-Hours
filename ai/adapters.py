@@ -149,7 +149,10 @@ def classify_intent(text):
         return "sensitive"
     if re.search(r"\b(human|person|speak|call|instructor|teacher|professor)\b", value):
         return "human"
-    if re.search(r"\b(late|extension|extend|exception|deadline|delay|tomorrow|after)\b", value):
+    if re.search(
+        r"\b(late|extension|extend|exception|delay|defer|reschedule|extra days?|submit after|after the deadline)\b",
+        value,
+    ):
         return "exception"
     return "routine"
 

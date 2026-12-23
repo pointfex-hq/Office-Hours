@@ -672,6 +672,14 @@
       behaviorForm.elements["senders"].value = (data.allowlist.senders || []).join(", ");
       behaviorForm.elements["topics"].value = (data.allowlist.topics || []).join(", ");
       behaviorForm.elements["exception_rules"].value = (data.exception_rules || []).join(", ");
+      var providerSlot = document.querySelector("[data-ai-provider]");
+      if (providerSlot) {
+        providerSlot.textContent = data.ai_provider || "deterministic";
+        providerSlot.classList.toggle("badge-success", (data.ai_provider || "").indexOf("deterministic") === -1);
+        providerSlot.classList.toggle("badge-neutral", (data.ai_provider || "").indexOf("deterministic") === 0);
+      }
+      var modelSlot = document.querySelector("[data-ai-model]");
+      if (modelSlot) modelSlot.textContent = data.ai_model || "";
     }).catch(function (error) { toast(error.message, "error"); });
 
     behaviorForm.addEventListener("submit", async function (event) {

@@ -84,3 +84,30 @@ class DelegationTests(TestCase):
         delegation.set_mode(account, ChannelAccount.Mode.AUTO_SEND, self.owner)
         self.assertTrue(delegation.sender_allowed(account, "student-1"))
         self.assertFalse(delegation.sender_allowed(account, "student-2"))
+
+    def test_wildcard_allowlist_opens_autopilot_to_all_senders(self):
+        account = make_account(self.owner, Channel.GMAIL, "demo-mail")
+        delegation.set_allowlist(account, "sender", ["*"], self.owner)
+        delegation.set_allowlist(account, "topic", ["*"], self.owner)
+        delegation.set_mode(account, ChannelAccount.Mode.AUTO_SEND, self.owner)
+        self.assertTrue(delegation.sender_allowed(account, "anyone@example.edu"))
+        self.assertTrue(delegation.topic_allowed(account, "anything"))
+        self.assertFalse(delegation.sender_allowed(account, "anyone@example.edu") and
+                         delegation.dispatch_blockers(account))
+
+    def test_behavior_allowlist_propagates_to_connections(self):
+        import json
+
+        account = make_account(self.owner, Channel.GMAIL, "demo-mail")
+        self.client.force_login(self.owner)
+        response = self.client.post(
+            "/api/ai-behavior/save",
+            data=json.dumps({"allowlist": {"senders": ["student-1", "*"], "topics": ["format"]}}),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        account.refresh_from_db()
+        self.assertEqual(
+            [e.value for e in account.allowlist.filter(kind="sender")], ["student-1", "*"]
+        )
+        self.assertEqual([e.value for e in account.allowlist.filter(kind="topic")], ["format"])

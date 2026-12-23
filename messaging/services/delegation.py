@@ -123,8 +123,12 @@ def dispatch_blockers(account):
 def sender_allowed(account, sender_ref):
     if account.mode != ChannelAccount.Mode.AUTO_SEND:
         return False
+    if account.allowlist.filter(kind="sender", value="*").exists():
+        return True
     return account.allowlist.filter(kind="sender", value=sender_ref).exists()
 
 
 def topic_allowed(account, topic):
+    if account.allowlist.filter(kind="topic", value="*").exists():
+        return True
     return account.allowlist.filter(kind="topic", value=topic).exists()
