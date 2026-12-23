@@ -1,0 +1,48 @@
+[
+  {
+    "id": "conn_gmail_01",
+    "owner": "Dr. Elena Vance",
+    "channel": "gmail",
+    "providerAccount": "cs204-staff@university.edu",
+    "credentialReference": "oauth_gmail_prod_01",
+    "status": "connected",
+    "mode": "review",
+    "paused": false,
+    "lastEventAt": "2026-12-18T01:12:00Z",
+    "errorDetail": null,
+    "policy": {
+      "version": 1,
+      "allowedSenders": [],
+      "allowedTopics": [],
+      "alwaysReviewExceptions": [
+        "Extension requests",
+        "Grade disputes or regrades",
+        "Personal or medical circumstances",
+        "Explicit request for a human"
+      ]
+    }
+  },
+  {
+    "id": "conn_wa_01",
+    "owner": "Dr. Elena Vance",
+    "channel": "whatsapp",
+    "providerAccount": "+1 (555) 014-8820",
+    "credentialReference": "meta_waba_prod_01",
+    "status": "connected",
+    "mode": "review",
+    "paused": false,
+    "lastEventAt": "2026-12-18T01:28:00Z",
+    "errorDetail": null,
+    "policy": {
+      "version": 1,
+      "allowedSenders": [],
+      "allowedTopics": [],
+      "alwaysReviewExceptions": [
+        "Extension requests",
+        "Grade disputes or regrades",
+        "Personal or medical circumstances",
+        "Explicit request for a human"
+      ]
+    }
+  }
+]

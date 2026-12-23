@@ -1,0 +1,134 @@
+/* Light Theme ("Paper" — default) */
+:root,
+html[data-theme="light"] {
+  --bg-paper: #F4EFE6;
+  --bg-paper-deep: #ECE5D8;
+  --bg-paper-elevated: #FAF7F1;
+  --bg-paper-sunken: #E6DEC8;
+
+  --ink: #1B1A17;
+  --ink-body: rgba(27, 26, 23, 0.9);
+  --ink-soft: #57534A;
+  --ink-faint: #6D685C;
+
+  --rule: rgba(27, 26, 23, 0.12);
+  --rule-strong: rgba(27, 26, 23, 0.24);
+
+  /* Accents — WCAG 2.2 AA verified */
+  --accent-vermilion: #C93818;
+  --accent-vermilion-hover: #AD2E12;
+  --accent-vermilion-ink: #B32E10;
+  --accent-vermilion-bg: #FCECE8;
+
+  --accent-blue: #1F3A5F;
+  --accent-blue-bg: #E7EEF6;
+  --btn-secondary-bg: #1F3A5F;
+
+  --accent-mustard: #B8800E;
+  --accent-mustard-ink: #7A5400;
+  --accent-mustard-bg: #FBF3DF;
+
+  --accent-moss: #2F593B;
+  --accent-moss-bg: #E7F1EA;
+  --btn-moss-bg: #2F593B;
+
+  --on-accent: #FFFFFF;
+  --focus-ring: #1F3A5F;
+  --backdrop: rgba(27, 26, 23, 0.45);
+  --shadow-raised: 0 1px 2px rgba(27, 26, 23, 0.04), 0 4px 12px rgba(27, 26, 23, 0.04);
+  --shadow-popover: 0 8px 28px rgba(27, 26, 23, 0.14);
+
+  color-scheme: light;
+}
+
+/* Dark Theme (Warm Night Desk) */
+html[data-theme="dark"] {
+  --bg-paper: #1A1813;
+  --bg-paper-deep: #242019;
+  --bg-paper-elevated: #221F18;
+  --bg-paper-sunken: #15130F;
+
+  --ink: #EDE6D6;
+  --ink-body: rgba(237, 230, 214, 0.87);
+  --ink-soft: #B5AD9B;
+  --ink-faint: #9E9582;
+
+  --rule: rgba(237, 230, 214, 0.12);
+  --rule-strong: rgba(237, 230, 214, 0.24);
+
+  /* Vermilion darkened slightly so #FFFFFF text >= 4.5:1 AA */
+  --accent-vermilion: #B83014;
+  --accent-vermilion-hover: #A0280F;
+  --accent-vermilion-ink: #FF876B;
+  --accent-vermilion-bg: #361C16;
+
+  --accent-blue: #8EB6E6;
+  --accent-blue-bg: #1B2736;
+  --btn-secondary-bg: #264873;
+
+  --accent-mustard: #E5B542;
+  --accent-mustard-ink: #F3CB68;
+  --accent-mustard-bg: #312712;
+
+  --accent-moss: #72B384;
+  --accent-moss-bg: #182B1E;
+  --btn-moss-bg: #275435;
+
+  --on-accent: #FFFFFF;
+  --focus-ring: #8EB6E6;
+  --backdrop: rgba(10, 9, 6, 0.68);
+  --shadow-raised: 0 2px 6px rgba(0, 0, 0, 0.28), 0 8px 20px rgba(0, 0, 0, 0.18);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  html[data-theme="system"] {
+    --bg-paper: #1A1813;
+    --bg-paper-deep: #242019;
+    --bg-paper-elevated: #221F18;
+    --bg-paper-sunken: #15130F;
+
+    --ink: #EDE6D6;
+    --ink-body: rgba(237, 230, 214, 0.87);
+    --ink-soft: #B5AD9B;
+    --ink-faint: #9E9582;
+
+    --rule: rgba(237, 230, 214, 0.12);
+    --rule-strong: rgba(237, 230, 214, 0.24);
+
+    --accent-vermilion: #B83014;
+    --accent-vermilion-hover: #A0280F;
+    --accent-vermilion-ink: #FF876B;
+    --accent-vermilion-bg: #361C16;
+
+    --accent-blue: #8EB6E6;
+    --accent-blue-bg: #1B2736;
+    --btn-secondary-bg: #264873;
+
+    --accent-mustard: #E5B542;
+    --accent-mustard-ink: #F3CB68;
+    --accent-mustard-bg: #312712;
+
+    --accent-moss: #72B384;
+    --accent-moss-bg: #182B1E;
+    --btn-moss-bg: #275435;
+
+    --on-accent: #FFFFFF;
+    --focus-ring: #8EB6E6;
+    --backdrop: rgba(10, 9, 6, 0.68);
+    --shadow-raised: 0 2px 6px rgba(0, 0, 0, 0.28), 0 8px 20px rgba(0, 0, 0, 0.18);
+    --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+    color-scheme: dark;
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --rule: ButtonText;
+    --rule-strong: ButtonText;
+    --focus-ring: Highlight;
+  }
+}

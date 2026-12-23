@@ -1,0 +1,120 @@
+[
+  {
+    "id": "sec_sub_fmt",
+    "title": "Assignment Submission Format",
+    "version": 3,
+    "status": "published",
+    "owner": "Dr. Elena Vance",
+    "updatedAt": "2026-12-16T14:20:00Z",
+    "body": "Submit all problem sets as a single PDF exported from LaTeX or Markdown. Code appendices must be uploaded separately as a .zip archive containing only .py and README.md files. Do not submit .docx or Google Docs links.",
+    "previousVersion": {
+      "version": 2,
+      "status": "superseded",
+      "updatedAt": "2026-12-10T09:15:00Z",
+      "body": "Submit problem sets as PDF or DOCX. Code appendices may be attached as a .zip archive."
+    },
+    "history": [
+      {
+        "version": 3,
+        "status": "published",
+        "updatedAt": "2026-12-16T14:20:00Z",
+        "body": "Submit all problem sets as a single PDF exported from LaTeX or Markdown. Code appendices must be uploaded separately as a .zip archive containing only .py and README.md files. Do not submit .docx or Google Docs links."
+      },
+      {
+        "version": 2,
+        "status": "superseded",
+        "updatedAt": "2026-12-10T09:15:00Z",
+        "body": "Submit problem sets as PDF or DOCX. Code appendices may be attached as a .zip archive."
+      },
+      {
+        "version": 1,
+        "status": "superseded",
+        "updatedAt": "2026-12-02T11:00:00Z",
+        "body": "Submit problem sets as PDF only."
+      }
+    ]
+  },
+  {
+    "id": "sec_office_hours",
+    "title": "Office Hours Schedule and Location",
+    "version": 2,
+    "status": "published",
+    "owner": "Dr. Elena Vance",
+    "updatedAt": "2026-12-12T10:00:00Z",
+    "body": "In-person office hours are Tuesdays and Thursdays from 14:00 to 16:00 in Gates Hall Room 312. Remote drop-in slots run Fridays 10:00 to 11:30 via the course video link posted on the syllabus page.",
+    "previousVersion": {
+      "version": 1,
+      "status": "superseded",
+      "updatedAt": "2026-12-01T08:30:00Z",
+      "body": "In-person office hours are Tuesdays 14:00 to 16:00 in Gates Hall Room 312."
+    },
+    "history": [
+      {
+        "version": 2,
+        "status": "published",
+        "updatedAt": "2026-12-12T10:00:00Z",
+        "body": "In-person office hours are Tuesdays and Thursdays from 14:00 to 16:00 in Gates Hall Room 312. Remote drop-in slots run Fridays 10:00 to 11:30 via the course video link posted on the syllabus page."
+      },
+      {
+        "version": 1,
+        "status": "superseded",
+        "updatedAt": "2026-12-01T08:30:00Z",
+        "body": "In-person office hours are Tuesdays 14:00 to 16:00 in Gates Hall Room 312."
+      }
+    ]
+  },
+  {
+    "id": "sec_late_policy",
+    "title": "Late Days and Extension Policy",
+    "version": 1,
+    "status": "published",
+    "owner": "Dr. Elena Vance",
+    "updatedAt": "2026-12-03T16:45:00Z",
+    "body": "Each student has 3 total late days for the term, usable in 24-hour increments on problem sets (not exams). Extensions beyond late days require instructor approval before the deadline.",
+    "previousVersion": null,
+    "history": [
+      {
+        "version": 1,
+        "status": "published",
+        "updatedAt": "2026-12-03T16:45:00Z",
+        "body": "Each student has 3 total late days for the term, usable in 24-hour increments on problem sets (not exams). Extensions beyond late days require instructor approval before the deadline."
+      }
+    ]
+  },
+  {
+    "id": "sec_midterm_room",
+    "title": "Midterm Exam Room Assignment (Draft)",
+    "version": 1,
+    "status": "draft",
+    "owner": "Dr. Elena Vance",
+    "updatedAt": "2026-12-17T18:10:00Z",
+    "body": "The midterm exam will be held in Barton Auditorium on Wednesday, December 23 at 09:30. Bring a student ID and one non-programmable calculator.",
+    "previousVersion": null,
+    "history": [
+      {
+        "version": 1,
+        "status": "draft",
+        "updatedAt": "2026-12-17T18:10:00Z",
+        "body": "The midterm exam will be held in Barton Auditorium on Wednesday, December 23 at 09:30. Bring a student ID and one non-programmable calculator."
+      }
+    ]
+  },
+  {
+    "id": "sec_legacy_quiz",
+    "title": "Weekly Reading Quiz Format (Retired)",
+    "version": 1,
+    "status": "retired",
+    "owner": "Dr. Elena Vance",
+    "updatedAt": "2026-12-08T12:00:00Z",
+    "body": "Weekly reading quizzes were held on paper during Monday lectures. Reading quizzes have been discontinued for the pilot term.",
+    "previousVersion": null,
+    "history": [
+      {
+        "version": 1,
+        "status": "retired",
+        "updatedAt": "2026-12-08T12:00:00Z",
+        "body": "Weekly reading quizzes were held on paper during Monday lectures. Reading quizzes have been discontinued for the pilot term."
+      }
+    ]
+  }
+]
