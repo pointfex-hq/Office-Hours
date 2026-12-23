@@ -92,6 +92,25 @@ class PortalPageTests(TestCase):
         self.assertEqual(len(listing["connections"]), 1)
         self.assertNotIn("sandbox-token", json.dumps(listing))
 
+    def test_connection_test_validates_saved_credentials(self):
+        created = post(self.auth, "/api/connections/create", {
+            "channel": "gmail",
+            "account_id": "instructor@example.edu",
+            "credentials": {"client_id": "cid", "client_secret": "csec", "refresh_token": "rtok"},
+        }).json()
+        tested = post(self.auth, f"/api/connections/{created['connection']['id']}/test", {})
+        self.assertEqual(tested.status_code, 200)
+        self.assertEqual(tested.json()["status"], "connected")
+
+        partial = post(self.auth, "/api/connections/create", {
+            "channel": "gmail",
+            "account_id": "partial@example.edu",
+            "credentials": {"client_id": "cid"},
+        }).json()
+        denied = post(self.auth, f"/api/connections/{partial['connection']['id']}/test", {})
+        self.assertEqual(denied.status_code, 400)
+        self.assertIn("client_secret", denied.json()["detail"])
+
     def test_mode_and_pause_controls(self):
         account_id = post(self.auth, "/api/connections/create", {
             "channel": "gmail", "account_id": "instructor@example.edu", "credentials": {},

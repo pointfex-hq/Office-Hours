@@ -56,6 +56,17 @@ def _credential_fields(account):
     return sorted(data.keys()) if isinstance(data, dict) else []
 
 
+def _credentials(account):
+    """Decrypt stored provider credentials (never echoed back to clients)."""
+    from messaging.crypto import CryptoError, decrypt_text
+
+    try:
+        data = json.loads(decrypt_text(account.credentials_ciphertext) or "{}")
+    except (CryptoError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
 def _connection_payload(account):
     return {
         "id": account.pk,
@@ -182,10 +193,7 @@ def connection_test(request, account_id):
     if denied:
         return denied
     account = _account(request, account_id)
-    try:
-        credentials = json.loads(account.credentials_ciphertext or "{}")
-    except ValueError:
-        credentials = {}
+    credentials = _credentials(account)
     required = ["access_token"] if account.channel == "whatsapp" else [
         "client_id",
         "client_secret",
