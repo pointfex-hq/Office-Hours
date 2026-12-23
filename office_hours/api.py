@@ -115,12 +115,15 @@ def connections(request):
 
 
 def _channel_limit(user):
+    """Active channel limit; 0 means unlimited (open during the pilot)."""
     from packages.models import Subscription
 
     subscription = (
         Subscription.objects.filter(user=user, status="active").select_related("package").first()
     )
-    return subscription.package.channel_limit if subscription else 1
+    if subscription is None:
+        return 0
+    return subscription.package.channel_limit
 
 
 @require_POST
@@ -140,7 +143,11 @@ def connection_create(request):
         )
     if not isinstance(credentials, dict):
         return JsonResponse({"error": "invalid_credentials"}, status=400)
-    if request.user.channel_accounts.count() >= _channel_limit(request.user):
+    channel_limit = _channel_limit(request.user)
+    if (
+        channel_limit > 0
+        and request.user.channel_accounts.count() >= channel_limit
+    ):
         return JsonResponse(
             {"error": "channel_limit", "detail": "Your package limits active connections"}, status=409
         )

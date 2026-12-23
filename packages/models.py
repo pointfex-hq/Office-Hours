@@ -15,7 +15,10 @@ class Package(models.Model):
     name = models.CharField(max_length=64)
     price_label = models.CharField(max_length=32, blank=True, default="")
     tagline = models.CharField(max_length=160, blank=True, default="")
-    channel_limit = models.PositiveIntegerField(default=1)
+    channel_limit = models.PositiveIntegerField(
+        default=0,
+        help_text="Maximum active channel connections. 0 means unlimited.",
+    )
     features_json = models.JSONField(default=list, blank=True)
     order = models.PositiveIntegerField(default=0)
 
