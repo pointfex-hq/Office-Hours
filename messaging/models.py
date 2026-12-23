@@ -52,11 +52,36 @@ class ChannelAccount(models.Model):
         help_text="Opaque reference to secret storage. Never a secret value.",
     )
     integration_token_hash = models.CharField(max_length=64, editable=False)
+    credentials_ciphertext = models.TextField(
+        blank=True,
+        default="",
+        help_text="Fernet-encrypted provider credentials. Never logged or exported.",
+    )
+    connection_status = models.CharField(
+        max_length=16,
+        choices=[
+            ("pending", "Pending"),
+            ("connected", "Connected"),
+            ("error", "Error"),
+        ],
+        default="pending",
+    )
+    automation_script_json = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Auto-generated webhook/automation configuration for this connection.",
+    )
+    dry_run = models.BooleanField(
+        null=True,
+        blank=True,
+        default=None,
+        help_text="Override DRY_RUN for this connection. Null follows the environment.",
+    )
     mode = models.CharField(
         max_length=20,
         choices=Mode.choices,
         default=Mode.REVIEW,
-        help_text="New channels start in review mode (E1).",
+        help_text="New channels start in review mode (E1). Autopilot = auto-send.",
     )
     paused = models.BooleanField(default=False)
     connected = models.BooleanField(default=True)
@@ -157,6 +182,12 @@ class Conversation(models.Model):
         blank=True,
         help_text="Owner manual reply time; later automation on old work is held.",
     )
+    thread_ref = models.CharField(
+        max_length=190,
+        blank=True,
+        default="",
+        help_text="Original Message-ID reference for threaded email replies.",
+    )
 
     class Meta:
         constraints = [
@@ -181,6 +212,12 @@ class InboundMessage(models.Model):
         Contact, on_delete=models.PROTECT, related_name="inbound_messages"
     )
     provider_message_id = models.CharField(max_length=190)
+    direction = models.CharField(max_length=8, default="inbound")
+    raw_payload = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Sanitized provider payload. Secrets and credentials are stripped.",
+    )
     recipient_refs = models.JSONField(
         default=list,
         blank=True,

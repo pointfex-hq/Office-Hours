@@ -46,6 +46,9 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "office_hours",
     "messaging",
+    "accounts",
+    "packages",
+    "ai",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -54,6 +57,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "accounts.middleware.JWTAuthenticationMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 ROOT_URLCONF = "office_hours.urls"
@@ -79,6 +83,31 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # dispatch fails closed with an unknown outcome when it is not configured.
 N8N_DISPATCH_URL = os.getenv("N8N_DISPATCH_URL", "")
 N8N_DISPATCH_TOKEN = os.getenv("N8N_DISPATCH_TOKEN", "")
+
+# Authentication: bcrypt password hashing and JWT sessions (access + refresh).
+PASSWORD_HASHERS = ["django.contrib.auth.hashers.BCryptSHA256PasswordHasher"]
+JWT_SECRET = os.getenv("JWT_SECRET", "")
+
+# Provider secrets at rest (Fernet). Falls back to a SECRET_KEY-derived key
+# for local development only; production must set the explicit key.
+CREDENTIALS_ENCRYPTION_KEY = os.getenv("CREDENTIALS_ENCRYPTION_KEY", "")
+
+# Outbound provider calls are simulated while DRY_RUN is true (the default).
+DRY_RUN = os.getenv("DRY_RUN", "true").strip().lower() not in ("false", "0", "no")
+
+# Public origin used when compiling webhook callback URLs for onboarding.
+PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")
+
+# Browser origins allowed to call the JSON APIs.
+CORS_ALLOWED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
+    if origin.strip()
+]
+
+LOGIN_URL = "/login/"
+LOGIN_REDIRECT_URL = "/dashboard/"
+LOGOUT_REDIRECT_URL = "/login/"
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "inbox"
