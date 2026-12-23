@@ -144,6 +144,10 @@ def autopilot_eligible(inbound, behavior=None):
         return "paused"
     if not account.connected:
         return "disconnected"
+    # Automated traffic is recorded but never answered: bounces, no-reply
+    # senders, mailing lists, self-mail and out-of-office responses.
+    if set(inbound.flags or []) & {"bounce", "self", "mailing_list", "automated"}:
+        return "suppressed"
     if not delegation.sender_allowed(account, inbound.sender.sender_ref):
         return "sender_not_allowed"
     flags = set(inbound.flags or [])

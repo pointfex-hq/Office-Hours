@@ -121,6 +121,21 @@ class AutopilotTests(TestCase):
         self.assertFalse(result["dispatched"])
         self.assertEqual(result["reason"], "always_review_exception")
 
+    def test_automated_traffic_is_never_auto_replied(self):
+        delegation.set_mode(self.account, "auto_send", self.owner)
+        delegation.set_allowlist(self.account, "sender", ["*"], self.owner)
+        delegation.set_allowlist(self.account, "topic", ["*"], self.owner)
+        for flag in ("bounce", "self", "mailing_list", "automated"):
+            inbound = make_inbound(
+                self.account,
+                sender_id="bot-%s" % flag,
+                provider_message_id="auto-%s" % flag,
+                flags=[flag],
+            )
+            result = try_autopilot(inbound, send_adapter=_recording())
+            self.assertFalse(result["dispatched"], flag)
+            self.assertEqual(result["reason"], "suppressed", flag)
+
 
 def _recording():
     from messaging.adapters import RecordingAdapter

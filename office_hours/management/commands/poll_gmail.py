@@ -120,8 +120,12 @@ class Command(BaseCommand):
 
         account.sync_marker = str(int(time.time()))
         account.save(update_fields=["sync_marker"])
-        if message_ids:
-            self.stdout.write(
-                f"[{account.account_ref}] scanned {len(message_ids)}, "
-                f"ingested {ingested} new message(s)"
+        self.stdout.write(
+            "[%s] %s | scanned %d, ingested %d new message(s)"
+            % (
+                account.account_ref,
+                timezone.now().strftime("%H:%M:%S"),
+                len(message_ids),
+                ingested,
             )
+        )
