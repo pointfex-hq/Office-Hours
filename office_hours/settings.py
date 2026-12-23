@@ -9,6 +9,25 @@ from django.core.exceptions import ImproperlyConfigured
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+def _load_env_file(path):
+    """Load a local .env for development without overriding real env vars."""
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return
+    for line in lines:
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, _, value = line.partition("=")
+        name = name.strip()
+        if name and name not in os.environ:
+            os.environ[name] = value.strip()
+
+
+_load_env_file(BASE_DIR / ".env")
+
+
 def csv_setting(name):
     return [s.strip() for s in os.getenv(name, "").split(",") if s.strip()]
 
