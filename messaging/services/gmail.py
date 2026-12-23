@@ -30,6 +30,41 @@ AUTOMATED_HEADERS = ("auto-submitted", "x-auto-response-suppress", "x-autoreply"
 LIST_HEADERS = ("list-id", "list-unsubscribe", "precedence")
 BOUNCE_SENDERS = ("mailer-daemon", "postmaster", "noreply", "no-reply")
 
+QUOTE_PATTERNS = (
+    re.compile(r"^\s*On .{10,120} wrote:\s*$", re.MULTILINE),          # Gmail quote header
+    re.compile(r"^\s*\d{4}-\d{2}-\d{2} .{1,60} wrote:\s*$", re.MULTILINE),
+    re.compile(r"^\s*_{5,}\s*$", re.MULTILINE),                        # Outlook divider
+    re.compile(r"^\s*From:\s.+\n(?:[ \t].*\n)*?Sent:\s", re.MULTILINE),  # Outlook header block
+)
+SIGNATURE_DELIMITER = re.compile(r"^\s*--\s*$", re.MULTILINE)
+SIGNATURE_NOISE = (
+    re.compile(r"^\s*Sent from my .+$", re.MULTILINE | re.IGNORECASE),
+    re.compile(r"^\s*Get Outlook for .+$", re.MULTILINE | re.IGNORECASE),
+    re.compile(r"^\s*Sent from Yahoo Mail .+$", re.MULTILINE | re.IGNORECASE),
+)
+
+
+def clean_message_body(text):
+    """Strip signatures, quoted history and client footers from a message.
+
+    The assistant must reason over what the correspondent actually wrote,
+    not their signature block or the quoted thread below it.
+    """
+    cleaned = str(text or "").replace("\r\n", "\n")
+    cut = len(cleaned)
+    for pattern in QUOTE_PATTERNS:
+        match = pattern.search(cleaned)
+        if match:
+            cut = min(cut, match.start())
+    delimiter = SIGNATURE_DELIMITER.search(cleaned)
+    if delimiter and delimiter.start() > 0:
+        cut = min(cut, delimiter.start())
+    cleaned = cleaned[:cut]
+    for pattern in SIGNATURE_NOISE:
+        cleaned = pattern.sub("", cleaned)
+    cleaned = re.sub(r"\n{3,}", "\n\n", cleaned).strip()
+    return cleaned or str(text or "").strip()
+
 
 def _decode_pubsub(payload):
     """Decode a Gmail Pub/Sub push envelope into its inner message."""
@@ -101,7 +136,9 @@ def normalize_gmail_message(message, *, account_ref):
 
     sender = _email_of(header_map.get("from", ""))
     recipient = _email_of(header_map.get("to", "")) or str(account_ref)
-    body = str(message.get("snippet") or message.get("body") or "").strip() or "[no body]"
+    body = clean_message_body(
+        str(message.get("snippet") or message.get("body") or "")
+    ) or "[no body]"
     internal_date = message.get("internalDate") or message.get("received_at")
     received_at = _iso(internal_date)
     message_id_ref = header_map.get("message-id", "")

@@ -309,6 +309,32 @@ class GmailWebhookTests(TestCase):
         self.assertEqual(normalized["sender_id"], "instructor@example.edu")
         self.assertIn("self", normalized["flags"])
 
+    def test_signatures_and_quoted_history_are_stripped(self):
+        from messaging.services.gmail import clean_message_body
+
+        body = (
+            "What file type should I submit?\n\n"
+            "-- \n"
+            "Best regards,\n"
+            "Md. Example Student\n"
+            "ID: 2023100000546 | SEU CSE\n"
+            "Sent from my iPhone\n\n"
+            "On Mon, Dec 22, 2026 at 9:00 PM Instructor <i@example.edu> wrote:\n"
+            "> Use PDF for the report.\n"
+        )
+        cleaned = clean_message_body(body)
+        self.assertIn("What file type should I submit?", cleaned)
+        for fragment in ("Md. Example Student", "2023100000546", "Sent from my iPhone",
+                         "Use PDF for the report"):
+            self.assertNotIn(fragment, cleaned)
+
+    def test_plain_short_message_is_left_intact(self):
+        from messaging.services.gmail import clean_message_body
+
+        self.assertEqual(
+            clean_message_body("When is the deadline?"), "When is the deadline?"
+        )
+
 
 class SingleSendReservationTests(TransactionTestCase):
     """Concurrent approvals can never double-send (NFR-02)."""

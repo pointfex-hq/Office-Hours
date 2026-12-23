@@ -221,28 +221,49 @@ class HttpChatAdapter:
             "User-Agent": "office-hours-ai/1.0",
         }
 
-    def _payload(self, prompt):
+    def _payload(self, prompt, persona="", tone=""):
+        system = (
+            "You output strict JSON only. "
+            f"Persona: {persona or 'helpful teaching assistant'}. "
+            f"Tone: {tone or 'clear and friendly'}."
+        )
         return json.dumps(
             {
                 "model": self._model(),
                 "messages": [
-                    {"role": "system", "content": "You output strict JSON only."},
+                    {"role": "system", "content": system},
                     {"role": "user", "content": prompt},
                 ],
                 "temperature": 0.4,
             }
         ).encode("utf-8")
 
-    def generate(self, *, message, channel, behavior, evidence=None):
-        prompt = PROMPT_TEMPLATE.format(
+    def build_prompt(self, *, message, channel, behavior, evidence=None):
+        """Compose the drafting prompt from the owner's behavior config."""
+        knowledge_parts = []
+        if behavior is not None and behavior.knowledge_base_text:
+            knowledge_parts.append(behavior.knowledge_base_text.strip())
+        knowledge_parts.extend(snippet.strip() for snippet in (evidence or []) if snippet.strip())
+        knowledge = " ".join(knowledge_parts) or "none"
+        return PROMPT_TEMPLATE.format(
             channel=channel,
             persona=(behavior.persona if behavior else "") or "helpful teaching assistant",
             tone=(behavior.tone if behavior else "") or "clear and friendly",
-            knowledge=((behavior.knowledge_base_text if behavior else "") or " ".join(evidence or []) or "none"),
+            knowledge=knowledge,
             message=message,
         )
+
+    def generate(self, *, message, channel, behavior, evidence=None):
+        prompt = self.build_prompt(
+            message=message, channel=channel, behavior=behavior, evidence=evidence
+        )
+        payload = self._payload(
+            prompt,
+            persona=(behavior.persona if behavior else ""),
+            tone=(behavior.tone if behavior else ""),
+        )
         request = urllib.request.Request(
-            self.endpoint, data=self._payload(prompt), method="POST", headers=self._headers()
+            self.endpoint, data=payload, method="POST", headers=self._headers()
         )
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
