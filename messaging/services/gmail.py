@@ -90,7 +90,7 @@ def normalize_gmail_message(message, *, account_ref):
     if not provider_message_id:
         raise GmailWebhookError("Message requires a Gmail message ID")
 
-    headers = message.get("headers") or {}
+    headers = message.get("headers") or (message.get("payload") or {}).get("headers") or {}
     if isinstance(headers, list):
         headers = {
             str(item.get("name", "")): str(item.get("value", ""))

@@ -283,6 +283,30 @@ class GmailWebhookTests(TestCase):
             )
         self.assertEqual(InboundMessage.objects.filter(provider_message_id="gm-dupe").count(), 1)
 
+    def test_real_api_payload_shape_parses_headers(self):
+        """Live Gmail responses nest headers under payload.headers."""
+        from messaging.services import gmail as gmail_service
+
+        resource = {
+            "id": "gm-real",
+            "threadId": "thread-real",
+            "internalDate": "1766000000000",
+            "snippet": "What file type should I submit?",
+            "payload": {
+                "headers": [
+                    {"name": "From", "value": "instructor@example.edu"},
+                    {"name": "To", "value": "student@example.edu"},
+                    {"name": "Subject", "value": "Re: report"},
+                    {"name": "Message-ID", "value": "<real@mail.example>"},
+                ]
+            },
+        }
+        normalized = gmail_service.normalize_gmail_message(
+            resource, account_ref="instructor@example.edu"
+        )
+        self.assertEqual(normalized["sender_id"], "instructor@example.edu")
+        self.assertIn("self", normalized["flags"])
+
 
 class SingleSendReservationTests(TransactionTestCase):
     """Concurrent approvals can never double-send (NFR-02)."""

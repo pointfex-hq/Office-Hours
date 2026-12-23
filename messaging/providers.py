@@ -141,26 +141,42 @@ class GmailApiAdapter:
         access_token = self._access_token()
         message = EmailMessage()
         message["To"] = recipient_ref
-        message["From"] = self.credentials.get("authorized_email", "me")
+        message["From"] = (
+            self.credentials.get("authorized_email") or account.account_ref or "me"
+        )
         message["Subject"] = f"Re: {conversation.provider_conversation_id}"
         message["Date"] = formatdate(localtime=False)
         message["Message-ID"] = make_msgid()
         thread_ref = getattr(conversation, "thread_ref", "") or ""
+        payload = {"raw": ""}
         if thread_ref:
+            # Only threads that came from a real Gmail message carry a valid
+            # thread id and references; synthetic conversations send a fresh
+            # message instead of guessing an invalid thread.
             message["In-Reply-To"] = thread_ref
             message["References"] = thread_ref
         message.set_content(text)
         raw = base64.urlsafe_b64encode(message.as_bytes()).decode("ascii")
-        status, _body = _http_post(
+        payload = {"raw": raw}
+        if thread_ref:
+            payload["threadId"] = conversation.provider_conversation_id
+        status, body = _http_post(
             GMAIL_SEND_URL,
-            payload={"raw": raw, "threadId": conversation.provider_conversation_id},
+            payload=payload,
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {access_token}",
             },
         )
         if 200 <= status < 300:
-            return AdapterResult(outcome="accepted", provider_id=f"gm-{secrets.token_hex(8)}")
+            provider_id = ""
+            try:
+                provider_id = str(json.loads(body).get("id") or "")
+            except (ValueError, AttributeError):
+                provider_id = ""
+            return AdapterResult(
+                outcome="accepted", provider_id=provider_id or f"gm-{secrets.token_hex(8)}"
+            )
         if 400 <= status < 500:
             return AdapterResult(outcome="failed", provider_id="")
         raise TransportError(f"gmail send returned {status}")
