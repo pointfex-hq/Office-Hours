@@ -390,6 +390,28 @@ def inbox_feed(request):
 
 
 @require_safe
+def scan_now(request):
+    """On-demand scan: fetch the latest mail for the owner's connections."""
+    denied = _guard(request)
+    if denied:
+        return denied
+    from office_hours.management.commands.poll_gmail import poll_account
+
+    accounts = request.user.channel_accounts.filter(channel="gmail", connected=True)
+    totals = {"scanned": 0, "ingested": 0, "errors": []}
+    details = []
+    for account in accounts:
+        result = poll_account(account)
+        totals["scanned"] += result["scanned"]
+        totals["ingested"] += result["ingested"]
+        totals["errors"].extend(result["errors"])
+        details.append({"account": account.account_ref, **result})
+    return JsonResponse(
+        {"scanned": totals["scanned"], "ingested": totals["ingested"], "errors": totals["errors"], "details": details}
+    )
+
+
+@require_safe
 def audit_feed(request):
     denied = _guard(request)
     if denied:

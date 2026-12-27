@@ -54,6 +54,7 @@ urlpatterns = [
     path("api/ai-behavior", api.ai_behavior, name="api-ai-behavior"),
     path("api/ai-behavior/save", api.ai_behavior_save, name="api-ai-behavior-save"),
     path("api/inbox", api.inbox_feed, name="api-inbox"),
+    path("api/inbox/scan", api.scan_now, name="api-inbox-scan"),
     path("api/history", api.history_feed, name="api-history"),
     path("api/audit", api.audit_feed, name="api-audit"),
     path("api/sections", views.section_list, name="api-sections"),

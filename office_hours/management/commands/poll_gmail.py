@@ -34,8 +34,8 @@ def gmail_access_token(credentials):
     return json.loads(urllib.request.urlopen(request, timeout=15).read().decode())["access_token"]
 
 
-def list_message_ids(token, after_epoch=None, recent_limit=40):
-    params = {"maxResults": str(recent_limit)}
+def list_message_ids(token, after_epoch=None, limit=40):
+    params = {"maxResults": str(limit)}
     if after_epoch:
         params["q"] = "in:inbox after:%d" % after_epoch
     else:
@@ -60,6 +60,62 @@ def fetch_message(token, message_id):
     return json.loads(urllib.request.urlopen(request, timeout=15).read().decode())
 
 
+def poll_account(account):
+    """Run one poll pass for a single Gmail connection.
+
+    Returns a dict with ``scanned``, ``ingested`` and ``errors`` keys. Safe to
+    call from the CLI or from an on-demand scan endpoint.
+    """
+    from ai.drafting import on_inbound
+    from messaging.crypto import CryptoError, decrypt_text
+    from messaging.services import gmail as gmail_service
+
+    try:
+        credentials = json.loads(decrypt_text(account.credentials_ciphertext) or "{}")
+    except (CryptoError, ValueError):
+        return {"scanned": 0, "ingested": 0, "errors": ["no usable credentials"]}
+    if not credentials.get("refresh_token"):
+        return {"scanned": 0, "ingested": 0, "errors": ["missing refresh token"]}
+
+    token = gmail_access_token(credentials)
+    try:
+        after_epoch = int(account.sync_marker)
+    except (TypeError, ValueError):
+        after_epoch = None
+    message_ids = list_message_ids(token, after_epoch, 40)
+    if not after_epoch and not message_ids:
+        message_ids = list_message_ids(token, None, 40)
+
+    ingested = 0
+    for message_id in message_ids:
+        resource = fetch_message(token, message_id)
+        _inbound, created = gmail_service.ingest_gmail_message(resource, account=account)
+        if created:
+            ingested += 1
+            on_inbound(_inbound)
+
+    account.sync_marker = str(int(time.time()))
+    account.save(update_fields=["sync_marker"])
+    return {"scanned": len(message_ids), "ingested": ingested, "errors": []}
+
+
+def resume_stuck():
+    """Re-attempt claimed work that never reached submission."""
+    from ai.drafting import resume_pending
+    from messaging.models import OutboundReservation
+
+    stuck = OutboundReservation.objects.filter(
+        delivery__in=["not_sent", "queued"], submission_attempts=0
+    ).select_related("inbound")[:10]
+    for reservation in stuck:
+        if reservation.hold_reason:
+            continue
+        outcome = resume_pending(reservation.inbound)
+        if outcome.get("dispatched"):
+            return True
+    return False
+
+
 class Command(BaseCommand):
     help = "Poll Gmail connections and run new inbound mail through the pipeline."
 
@@ -82,84 +138,33 @@ class Command(BaseCommand):
             raise CommandError("No connected Gmail accounts match")
 
         while True:
+            totals = {"scanned": 0, "ingested": 0, "errors": []}
             for account in accounts:
                 try:
-                    self.poll_account(account)
+                    result = poll_account(account)
                 except Exception as error:  # a poll failure must never kill the loop
+                    result = {"scanned": 0, "ingested": 0, "errors": [str(error)]}
                     self.stderr.write(f"[{account.account_ref}] poll failed: {error}")
-            try:
-                self.resume_stuck()
-            except Exception as error:
-                self.stderr.write(f"resume sweep failed: {error}")
-            if not options.get("watch"):
-                break
-            time.sleep(max(30, options["interval"]))
-
-    def resume_stuck(self):
-        """Re-attempt claimed work that never reached submission."""
-        from ai.drafting import resume_pending
-        from messaging.models import OutboundReservation
-
-        stuck = OutboundReservation.objects.filter(
-            delivery__in=["not_sent", "queued"], submission_attempts=0
-        ).select_related("inbound")[:10]
-        for reservation in stuck:
-            if reservation.hold_reason:
-                continue
-            outcome = resume_pending(reservation.inbound)
-            if outcome.get("dispatched"):
-                line = "[resume] inbound %s -> %s" % (
-                    reservation.inbound_id,
-                    outcome.get("delivery"),
+                totals["scanned"] += result["scanned"]
+                totals["ingested"] += result["ingested"]
+                totals["errors"].extend(result["errors"])
+                line = (
+                    "[%s] %s | scanned %d, ingested %d new message(s)"
+                    % (
+                        account.account_ref,
+                        timezone.now().strftime("%H:%M:%S"),
+                        result["scanned"],
+                        result["ingested"],
+                    )
                 )
                 self.stdout.write(line)
                 self.stdout.flush()
                 self.stderr.write(line)
                 self.stderr.flush()
-
-    def poll_account(self, account):
-        from ai.drafting import on_inbound
-        from messaging.crypto import CryptoError, decrypt_text
-        from messaging.services import gmail as gmail_service
-
-        try:
-            credentials = json.loads(decrypt_text(account.credentials_ciphertext) or "{}")
-        except (CryptoError, ValueError):
-            self.stderr.write(f"[{account.account_ref}] no usable credentials")
-            return
-        if not credentials.get("refresh_token"):
-            self.stderr.write(f"[{account.account_ref}] missing refresh token")
-            return
-
-        token = gmail_access_token(credentials)
-        try:
-            after_epoch = int(account.sync_marker)
-        except (TypeError, ValueError):
-            after_epoch = None
-        message_ids = list_message_ids(token, after_epoch, 40)
-        if not after_epoch and not message_ids:
-            message_ids = list_message_ids(token, None, 40)
-
-        ingested = 0
-        for message_id in message_ids:
-            resource = fetch_message(token, message_id)
-            _inbound, created = gmail_service.ingest_gmail_message(resource, account=account)
-            if created:
-                ingested += 1
-                on_inbound(_inbound)
-
-        account.sync_marker = str(int(time.time()))
-        account.save(update_fields=["sync_marker"])
-        line = (
-            "[%s] %s | scanned %d, ingested %d new message(s)"
-            % (
-                account.account_ref,
-                timezone.now().strftime("%H:%M:%S"),
-                len(message_ids),
-                ingested,
-            )
-        )
-        self.stdout.write(line)
-        self.stdout.flush()
-        self.stderr.write(line)
-        self.stderr.flush()
+            try:
+                resume_stuck()
+            except Exception as error:
+                self.stderr.write(f"resume sweep failed: {error}")
+            if not options.get("watch"):
+                break
+            time.sleep(max(30, options["interval"]))

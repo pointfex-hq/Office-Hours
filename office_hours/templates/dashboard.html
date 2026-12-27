@@ -7,10 +7,11 @@
     <div class="page-head">
       <div>
         <h1>Owner dashboard</h1>
-        <p class="muted">Connection health, channel modes and activity at a glance.</p>
+        <p class="muted">Connection health, channel modes, activity and recent mail at a glance.</p>
       </div>
       <div class="hero-actions" style="margin:0">
-        <a class="btn btn-primary" href="{% url 'dashboard-inbox' %}">Open review queue</a>
+        <button class="btn btn-primary" type="button" data-scan-inbox>Refresh & scan inbox</button>
+        <a class="btn btn-secondary" href="{% url 'dashboard-inbox' %}">Open review queue</a>
         <a class="btn btn-secondary" href="{% url 'onboarding' %}">Manage connections</a>
       </div>
     </div>

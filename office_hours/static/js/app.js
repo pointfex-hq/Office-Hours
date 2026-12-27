@@ -427,6 +427,7 @@
     var statDelivered = root.querySelector("[data-stat-delivered]");
     var statHeld = root.querySelector("[data-stat-held]");
     var log = root.querySelector("[data-audit-log]");
+    var recent = root.querySelector("[data-recent-history]");
 
     async function refresh() {
       try {
@@ -446,13 +447,15 @@
             });
           });
           var pause = card.querySelector("[data-pause]");
-          pause.addEventListener("change", async function () {
-            try {
-              await api("/api/connections/" + id + "/pause", { body: { paused: pause.checked } });
-              toast(pause.checked ? "Channel paused" : "Channel resumed", "success");
-              refresh();
-            } catch (error) { toast(error.message, "error"); }
-          });
+          if (pause) {
+            pause.addEventListener("change", async function () {
+              try {
+                await api("/api/connections/" + id + "/pause", { body: { paused: pause.checked } });
+                toast(pause.checked ? "Channel paused" : "Channel resumed", "success");
+                refresh();
+              } catch (error) { toast(error.message, "error"); }
+            });
+          }
         });
       } catch (error) {
         bar.innerHTML = '<div class="alert alert-error">' + escapeHtml(error.message) + "</div>";
@@ -485,7 +488,30 @@
             }).join("")
           : '<p class="muted">No activity yet.</p>';
       } catch (error) { /* non-fatal */ }
+
+      try {
+        var history = await api("/api/history");
+        if (recent) {
+          recent.innerHTML = history.items.length
+            ? history.items.slice(0, 8).map(historyRow).join("")
+            : '<p class="muted">No messages captured yet. Click Refresh & scan inbox, or send a real email to the connected mailbox.</p>';
+        }
+      } catch (error) { /* non-fatal */ }
     }
+
+    var scanButton = root.querySelector("[data-scan-inbox]");
+    if (scanButton) {
+      scanButton.addEventListener("click", async function () {
+        setLoading(scanButton, true);
+        try {
+          var result = await api("/api/inbox/scan", { body: {} });
+          toast("Scanned " + result.scanned + " message(s), " + result.ingested + " new", "success");
+          await refresh();
+        } catch (error) { toast(error.message, "error"); }
+        setLoading(scanButton, false);
+      });
+    }
+
     refresh();
   }
   if (page === "dashboard") initDashboard();
