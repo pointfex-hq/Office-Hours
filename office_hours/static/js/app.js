@@ -179,7 +179,7 @@
           body: payload, noRedirect: true
         });
         storeTokens(result);
-        window.location.href = kind === "register" ? "/packages" : "/dashboard";
+        window.location.href = kind === "register" ? "/pending" : "/dashboard";
       } catch (error) {
         if (alertSlot) {
           alertSlot.innerHTML = '<div class="alert alert-error">' + escapeHtml(error.message) + "</div>";
@@ -476,15 +476,21 @@
         return !filter || filter === "all" || item.channel === filter;
       });
       list.innerHTML = visible.length ? visible.map(function (item) {
+        var replyText = item.reply || "";
+        var isNew = item.inbound_id in freshIds;
         return (
-          '<button class="msg-item' + (item.inbound_id === selectedId ? " is-active" : "") + '" data-item="' + item.inbound_id + '" type="button">' +
+          '<button class="msg-item' + (item.inbound_id === selectedId ? " is-active" : "") + (isNew ? " is-new" : "") + '" data-item="' + item.inbound_id + '" type="button">' +
             '<div class="msg-top"><span class="msg-sender">' + escapeHtml(item.sender) + "</span>" +
             badge(item.badge.replace(/_/g, " "), item.badge) + "</div>" +
             '<div class="msg-body">' + escapeHtml(item.body) + "</div>" +
-            '<div class="muted" style="font-size:0.78rem">' + escapeHtml(item.channel) + " · " + escapeHtml(item.received_at.slice(0, 16).replace("T", " ")) + "</div>" +
+            (replyText
+              ? '<div class="msg-reply">Replied: ' + escapeHtml(replyText.slice(0, 110)) + "</div>"
+              : '<div class="msg-reply muted">No reply yet</div>') +
+            '<div class="muted" style="font-size:0.78rem">' + escapeHtml(item.channel) + " · " + escapeHtml(item.received_at.slice(0, 16).replace("T", " ")) +
+            (item.sent_at ? " · replied " + escapeHtml(item.sent_at.slice(11, 16)) : "") + "</div>" +
           "</button>"
         );
-      }).join("") : '<div class="panel-body muted">No messages match this filter.</div>';
+      }).join("") : '<div class="panel-body muted">No messages yet — new mail appears here automatically.</div>';
       list.querySelectorAll("[data-item]").forEach(function (button) {
         button.addEventListener("click", function () {
           selectItem(Number(button.dataset.item));
@@ -554,6 +560,7 @@
       detail.querySelectorAll("[data-option]").forEach(function (card) {
         card.addEventListener("click", function () {
           currentBundle.selected_option = card.dataset.option;
+          detailDirty = true;
           detail.querySelectorAll("[data-option]").forEach(function (c) {
             c.classList.toggle("is-selected", c === card);
           });
@@ -563,6 +570,7 @@
       detail.querySelectorAll("[data-var]").forEach(function (input) {
         input.addEventListener("input", function () {
           currentVars[input.dataset.var] = input.value;
+          detailDirty = true;
           detail.querySelector("[data-live-preview]").textContent = previewText();
         });
       });
@@ -636,22 +644,57 @@
       renderDetail();
     }
 
-    async function refresh() {
+    var freshIds = {};
+    var detailDirty = false;
+    var seenIds = null;
+
+    async function refresh(isPoll) {
       try {
         var data = await api("/api/inbox");
+        var previous = items;
         items = data.items;
+        var now = Date.now();
+        if (seenIds === null) {
+          seenIds = {};
+          items.forEach(function (i) { seenIds[i.inbound_id] = true; });
+        } else {
+          items.forEach(function (i) {
+            if (!(i.inbound_id in seenIds)) {
+              seenIds[i.inbound_id] = true;
+              freshIds[i.inbound_id] = now;
+            }
+          });
+        }
+        Object.keys(freshIds).forEach(function (id) {
+          if (now - freshIds[id] > 20000) delete freshIds[id];
+        });
         if (!selectedId && items.length) selectedId = items[0].inbound_id;
         renderList(root.querySelector("[data-inbox-filter]").value);
-        renderDetail();
+        var current = items.filter(function (i) { return i.inbound_id === selectedId; })[0];
+        var before = previous.filter(function (i) { return i.inbound_id === selectedId; })[0];
+        var changed = JSON.stringify(current) !== JSON.stringify(before);
+        if (!isPoll || changed || !before) {
+          if (!detailDirty || changed === false) {
+            renderDetail();
+            detailDirty = false;
+          }
+        }
+        var live = root.querySelector("[data-live-status]");
+        if (live) {
+          live.textContent = "Live · updated " + new Date().toLocaleTimeString();
+        }
       } catch (error) {
-        list.innerHTML = '<div class="panel-body">' + escapeHtml(error.message) + "</div>";
+        if (!isPoll) {
+          list.innerHTML = '<div class="panel-body">' + escapeHtml(error.message) + "</div>";
+        }
       }
     }
 
     root.querySelector("[data-inbox-filter]").addEventListener("change", function (event) {
       renderList(event.target.value);
     });
-    refresh();
+    refresh(false);
+    setInterval(function () { refresh(true); }, 5000);
   }
   if (page === "inbox") initInbox();
 
@@ -856,6 +899,79 @@
     });
   }
   if (page === "dashboard") initRecentHistory();
+
+  /* ----------------------------------------------------------------- cms */
+
+  function initCms() {
+    var root = document.querySelector("[data-cms]");
+    if (!root) return;
+    var list = root.querySelector("[data-cms-users]");
+    var count = root.querySelector("[data-cms-count]");
+
+    async function refresh() {
+      try {
+        var data = await api("/api/cms/users");
+        count.textContent = data.users.length + " users";
+        list.innerHTML = data.users.map(function (user) {
+          var isAdmin = user.role === "admin";
+          var actions = "";
+          if (user.id !== null && !isAdmin) {
+            actions = user.approved
+              ? '<button class="btn btn-small btn-danger" data-revoke="' + user.id + '">Revoke</button>'
+              : '<button class="btn btn-small btn-success" data-approve="' + user.id + '">Approve</button>';
+          }
+          return (
+            '<div class="log-row">' +
+              '<span class="log-action">' + escapeHtml(user.email) + "</span>" +
+              '<span class="pill">' + escapeHtml(user.role) + "</span>" +
+              badge(user.approved ? "approved" : "pending", user.approved ? "connected" : "pending") +
+              '<span class="muted">' + escapeHtml(user.created_at.slice(0, 10)) + "</span>" +
+              actions +
+            "</div>"
+          );
+        }).join("");
+        list.querySelectorAll("[data-approve]").forEach(function (button) {
+          button.addEventListener("click", async function () {
+            setLoading(button, true);
+            try {
+              await api("/api/cms/users/" + button.dataset.approve + "/approve", { body: {} });
+              toast("User approved", "success");
+              refresh();
+            } catch (error) { toast(error.message, "error"); }
+            setLoading(button, false);
+          });
+        });
+        list.querySelectorAll("[data-revoke]").forEach(function (button) {
+          button.addEventListener("click", async function () {
+            setLoading(button, true);
+            try {
+              await api("/api/cms/users/" + button.dataset.revoke + "/revoke", { body: {} });
+              toast("Access revoked", "success");
+              refresh();
+            } catch (error) { toast(error.message, "error"); }
+            setLoading(button, false);
+          });
+        });
+      } catch (error) {
+        list.innerHTML = '<div class="alert alert-error">' + escapeHtml(error.message) + "</div>";
+      }
+    }
+    refresh();
+  }
+  if (page === "cms") initCms();
+
+  /* Auto-refresh the pending page so it redirects once approved. */
+  if (page === "pending") {
+    var pendingCheck = setInterval(async function () {
+      try {
+        var data = await api("/api/auth/me", { noRedirect: true });
+        if (data.user && data.user.approved) {
+          clearInterval(pendingCheck);
+          window.location.href = "/dashboard";
+        }
+      } catch (e) { /* not approved yet */ }
+    }, 5000);
+  }
 
   /* ---------------------------------------------------------------- landing */
 

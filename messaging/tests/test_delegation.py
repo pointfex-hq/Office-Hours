@@ -100,6 +100,11 @@ class DelegationTests(TestCase):
 
         account = make_account(self.owner, Channel.GMAIL, "demo-mail")
         self.client.force_login(self.owner)
+        from accounts.models import Profile
+
+        profile, _ = Profile.objects.get_or_create(user=self.owner)
+        profile.approved = True
+        profile.save(update_fields=["approved"])
         response = self.client.post(
             "/api/ai-behavior/save",
             data=json.dumps({"allowlist": {"senders": ["student-1", "*"], "topics": ["format"]}}),

@@ -17,6 +17,7 @@ from messaging.crypto import encrypt_text
 from messaging.models import AuditEvent, Channel, ChannelAccount, InboundMessage
 from messaging.services import delegation
 from messaging.services.automation import persist_automation_script
+from accounts.middleware import user_approved
 
 SECRET_FIELDS = ("access_token", "app_secret", "client_secret", "refresh_token", "verify_token")
 
@@ -32,6 +33,11 @@ def _guard(request):
     if not request.user.is_authenticated:
         return JsonResponse(
             {"error": "unauthorized", "detail": "Sign in is required"}, status=401
+        )
+    if not user_approved(request.user):
+        return JsonResponse(
+            {"error": "account_pending_approval",
+             "detail": "Your account is waiting for administrator approval"}, status=403
         )
     return None
 
@@ -352,6 +358,11 @@ def inbox_feed(request):
         bundle = getattr(inbound, "draft_bundle", None)
         reservation = getattr(inbound, "reservation", None)
         latest_draft = inbound.drafts.first()
+        reply = ""
+        if bundle is not None and bundle.final_body:
+            reply = bundle.final_body
+        elif latest_draft is not None:
+            reply = latest_draft.body
         items.append(
             {
                 "inbound_id": inbound.pk,
@@ -367,6 +378,12 @@ def inbox_feed(request):
                 "revision": latest_draft.revision if latest_draft else 0,
                 "bundle": bundle.as_review_payload() if bundle else None,
                 "final_body": bundle.final_body if bundle else "",
+                "reply": reply[:400],
+                "recommended": bundle.recommended_option if bundle else "",
+                "ai_reason": bundle.reason if bundle else "",
+                "sent_at": reservation.submitted_at.isoformat()
+                if reservation and reservation.submitted_at
+                else None,
             }
         )
     return JsonResponse({"items": items, "count": len(items)})

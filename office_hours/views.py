@@ -17,6 +17,7 @@ from ai.drafting import on_inbound
 from messaging.models import AuditEvent, Channel, ChannelAccount, InboundMessage
 from messaging.services import intake, whatsapp
 
+from accounts.middleware import user_approved
 from .models import Section
 
 
@@ -27,6 +28,18 @@ def _json_body(request):
         return json.loads(request.body.decode("utf-8") or "{}")
     except ValueError:
         return None
+
+
+def approved_page(view):
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return redirect("login")
+        if not user_approved(request.user):
+            return redirect("pending")
+        return view(request, *args, **kwargs)
+
+    wrapped.__name__ = view.__name__
+    return wrapped
 
 
 # --------------------------------------------------------------------------- pages
@@ -58,12 +71,14 @@ def register_page(request):
 
 @login_required
 @require_safe
+@approved_page
 def packages_page(request):
     return render(request, "packages.html")
 
 
 @login_required
 @require_safe
+@approved_page
 def onboarding_page(request):
     return render(request, "onboarding.html")
 
@@ -71,6 +86,7 @@ def onboarding_page(request):
 @login_required
 @never_cache
 @require_safe
+@approved_page
 def dashboard(request):
     return render(request, "dashboard.html")
 
@@ -78,6 +94,7 @@ def dashboard(request):
 @login_required
 @never_cache
 @require_safe
+@approved_page
 def inbox_page(request):
     return render(request, "inbox.html")
 
@@ -85,6 +102,7 @@ def inbox_page(request):
 @login_required
 @never_cache
 @require_safe
+@approved_page
 def settings_page(request):
     return render(request, "settings.html")
 
@@ -92,6 +110,7 @@ def settings_page(request):
 @login_required
 @never_cache
 @require_safe
+@approved_page
 def history_page(request):
     return render(request, "history.html")
 

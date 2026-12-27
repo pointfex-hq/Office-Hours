@@ -14,6 +14,9 @@ class PortalPageTests(TestCase):
         self.auth = Client()
         post(self.auth, "/api/auth/register",
              {"name": "Owner", "email": "owner@example.edu", "password": "strong-password-1"})
+        from accounts.models import Profile
+
+        Profile.objects.filter(user__email="owner@example.edu").update(approved=True)
 
     def test_public_pages_render(self):
         for url in ("/", "/login", "/register"):

@@ -4,6 +4,24 @@ from django.contrib.auth.models import AnonymousUser
 from accounts.tokens import TokenError, user_from_token
 
 
+def user_approved(user):
+    """Whether the user may use the service (admin/superuser or approved)."""
+    if user is None or not getattr(user, "is_authenticated", False):
+        return False
+    if getattr(user, "is_superuser", False) or getattr(user, "is_staff", False):
+        return True
+    profile = getattr(user, "profile", None)
+    if profile is not None:
+        return bool(profile.is_approved)
+    try:
+        from accounts.models import Profile
+
+        profile = Profile.objects.get(user=user)
+        return bool(profile.is_approved)
+    except Exception:
+        return False
+
+
 class JWTAuthenticationMiddleware:
     """Resolve request.user from an ``Authorization: Bearer`` access token.
 

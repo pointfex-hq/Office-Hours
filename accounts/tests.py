@@ -96,3 +96,76 @@ class SessionTests(TestCase):
         pair = issue_token_pair(user)
         self.assertEqual(user_from_token(pair["access"]).pk, user.pk)
         self.assertEqual(user_from_token(pair["refresh"], expected_type="refresh").pk, user.pk)
+
+
+class AdminApprovalTests(TestCase):
+    """New accounts wait for an administrator before using the service."""
+
+    def setUp(self):
+        self.owner_client = Client()
+        self.admin_client = Client()
+        post(self.owner_client, "/api/auth/register",
+             {"email": "pending@example.edu", "password": "strong-password-1"})
+        self.pending_id = get_user_model().objects.get(
+            email="pending@example.edu"
+        ).pk
+        admin = get_user_model().objects.create_superuser(
+            username="admin", email="admin@example.edu", password="admin-password-1"
+        )
+        from accounts.models import Profile
+
+        profile, _ = Profile.objects.get_or_create(user=admin)
+        profile.role = Profile.Role.ADMIN
+        profile.approved = True
+        profile.save(update_fields=["role", "approved"])
+        post(self.admin_client, "/api/auth/login",
+             {"email": "admin@example.edu", "password": "admin-password-1"})
+
+    def test_unapproved_user_cannot_use_protected_endpoints(self):
+        owner_login = post(self.owner_client, "/api/auth/login",
+                           {"email": "pending@example.edu", "password": "strong-password-1"})
+        token = owner_login.json()["access"]
+        self.assertEqual(
+            self.owner_client.get("/api/inbox", HTTP_AUTHORIZATION="Bearer " + token).status_code,
+            403,
+        )
+        self.assertEqual(
+            self.owner_client.get("/api/connections", HTTP_AUTHORIZATION="Bearer " + token).status_code,
+            403,
+        )
+
+    def test_admin_can_approve_and_revoke(self):
+        listing = self.admin_client.get("/api/cms/users")
+        self.assertEqual(listing.status_code, 200)
+        self.assertIn("pending@example.edu", listing.content.decode("utf-8"))
+
+        approve = self.admin_client.post(
+            f"/api/cms/users/{self.pending_id}/approve", data="{}",
+            content_type="application/json",
+        )
+        self.assertEqual(approve.status_code, 200)
+        self.assertTrue(approve.json()["approved"])
+
+        owner_login = post(self.owner_client, "/api/auth/login",
+                           {"email": "pending@example.edu", "password": "strong-password-1"})
+        token = owner_login.json()["access"]
+        self.assertEqual(
+            self.owner_client.get("/api/inbox", HTTP_AUTHORIZATION="Bearer " + token).status_code,
+            200,
+        )
+
+        revoke = self.admin_client.post(
+            f"/api/cms/users/{self.pending_id}/revoke", data="{}",
+            content_type="application/json",
+        )
+        self.assertEqual(revoke.status_code, 200)
+        self.assertFalse(revoke.json()["approved"])
+
+    def test_cms_is_admin_only(self):
+        owner_login = post(self.owner_client, "/api/auth/login",
+                           {"email": "pending@example.edu", "password": "strong-password-1"})
+        token = owner_login.json()["access"]
+        self.assertEqual(
+            self.owner_client.get("/api/cms/users", HTTP_AUTHORIZATION="Bearer " + token).status_code,
+            403,
+        )

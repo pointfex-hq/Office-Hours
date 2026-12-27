@@ -1,18 +1,18 @@
-"""Authentication and profile APIs (bcrypt passwords, JWT sessions)."""
+"""Authentication, approval and admin CMS APIs (JWT + bcrypt)."""
 import json
 import re
 
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.decorators import login_required
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_safe
 
+from accounts.middleware import user_approved
 from accounts.models import AIBehaviorConfig, Profile
-from accounts.tokens import (
-    TokenError,
-    issue_token_pair,
-    user_from_token,
-)
+from accounts.tokens import TokenError, issue_token_pair, user_from_token
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -35,9 +35,38 @@ def _identity(user):
         "email": user.email,
         "name": user.get_full_name() or user.username,
         "role": profile.role,
+        "approved": user.is_superuser or profile.is_approved,
         "is_active": user.is_active,
         "created_at": user.date_joined.isoformat(),
     }
+
+
+def admin_required(view):
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return _error("unauthorized", "Sign in is required", 401)
+        profile, _ = Profile.objects.get_or_create(user=request.user)
+        if not (request.user.is_superuser or profile.role == Profile.Role.ADMIN):
+            return _error("forbidden", "Administrator access is required", 403)
+        return view(request, *args, **kwargs)
+
+    wrapped.__name__ = view.__name__
+    return wrapped
+
+
+def approved_required(view):
+    def wrapped(request, *args, **kwargs):
+        if not request.user.is_authenticated:
+            return _error("unauthorized", "Sign in is required", 401)
+        if not user_approved(request.user):
+            return _error(
+                "account_pending_approval",
+                "Your account is waiting for administrator approval", 403,
+            )
+        return view(request, *args, **kwargs)
+
+    wrapped.__name__ = view.__name__
+    return wrapped
 
 
 @csrf_exempt
@@ -67,7 +96,8 @@ def register(request):
     if name:
         user.first_name = name
         user.save(update_fields=["first_name"])
-    Profile.objects.create(user=user, role=Profile.Role.OWNER)
+    # New accounts wait for administrator approval before they can use the service.
+    Profile.objects.create(user=user, role=Profile.Role.OWNER, approved=False)
     AIBehaviorConfig.objects.get_or_create(user=user)
     from django.contrib.auth import login as session_login
 
@@ -120,3 +150,81 @@ def me(request):
     if not request.user.is_authenticated:
         return _error("unauthorized", "Sign in is required", 401)
     return JsonResponse({"user": _identity(request.user)})
+
+
+# ------------------------------------------------------------------- pages
+
+
+@never_cache
+@require_safe
+def pending_page(request):
+    return render(request, "pending.html")
+
+
+@admin_required
+@never_cache
+@require_safe
+def cms_page(request):
+    return render(request, "cms.html")
+
+
+# ------------------------------------------------------------------- CMS APIs
+
+
+@admin_required
+@require_safe
+def cms_users(request):
+    User = get_user_model()
+    users = User.objects.select_related("profile").order_by("-date_joined")
+    return JsonResponse(
+        {
+            "users": [
+                {
+                    "id": user.pk,
+                    "email": user.email,
+                    "name": user.get_full_name() or user.username,
+                    "role": getattr(getattr(user, "profile", None), "role", "owner"),
+                    "approved": user.is_superuser or getattr(
+                        getattr(user, "profile", None), "is_approved", False
+                    ),
+                    "is_active": user.is_active,
+                    "created_at": user.date_joined.isoformat(),
+                }
+                for user in users
+            ]
+        }
+    )
+
+
+@admin_required
+@require_POST
+def cms_approve(request, user_id):
+    User = get_user_model()
+    user = get_object_or_404(User, pk=user_id)
+    profile, _ = Profile.objects.get_or_create(user=user)
+    profile.approved = True
+    profile.save(update_fields=["approved"])
+    from messaging.models import AuditEvent
+
+    AuditEvent.objects.create(
+        actor=request.user, action="admin.approve", detail=f"user={user.pk} {user.email}"
+    )
+    return JsonResponse({"approved": True, "user_id": user.pk})
+
+
+@admin_required
+@require_POST
+def cms_revoke(request, user_id):
+    User = get_user_model()
+    user = get_object_or_404(User, pk=user_id)
+    if user.is_superuser:
+        return _error("forbidden", "Cannot revoke a superuser", 403)
+    profile, _ = Profile.objects.get_or_create(user=user)
+    profile.approved = False
+    profile.save(update_fields=["approved"])
+    from messaging.models import AuditEvent
+
+    AuditEvent.objects.create(
+        actor=request.user, action="admin.revoke", detail=f"user={user.pk} {user.email}"
+    )
+    return JsonResponse({"approved": False, "user_id": user.pk})

@@ -100,7 +100,11 @@ class IntegratedPortalTests(TestCase):
         self.assertFalse(self.chat.paused)
 
         item = self.gmail.inbound_messages.first()
-        self.client.force_login(get_user_model().objects.create_user("other"))
+        other = get_user_model().objects.create_user("other")
+        from accounts.models import Profile
+
+        Profile.objects.create(user=other, role=Profile.Role.OWNER, approved=True)
+        self.client.force_login(other)
         self.assertEqual(
             self.client.post(f"/api/review/{item.pk}/dismiss").status_code, 404
         )

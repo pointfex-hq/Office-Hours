@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Admin CMS{% endblock %}
+{% block page_id %}cms{% endblock %}
+{% block content %}
+<section class="app-shell" data-cms>
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>Admin CMS</h1>
+        <p class="muted">Approve or revoke access to the service. Administrators only.</p>
+      </div>
+      <a class="btn btn-secondary" href="{% url 'dashboard' %}">Back to dashboard</a>
+    </div>
+    <div class="panel">
+      <div class="panel-header">
+        <h2 style="margin:0;font-size:1.1rem">User accounts</h2>
+        <span class="pill" data-cms-count>loading…</span>
+      </div>
+      <div class="panel-body">
+        <div class="log-list" data-cms-users>
+          <p class="muted">Loading users…</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

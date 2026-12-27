@@ -2,6 +2,7 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
+from accounts.models import AIBehaviorConfig, Profile
 from messaging.models import KnowledgeState
 from messaging.services import delegation
 from office_hours.models import Section
@@ -19,6 +20,11 @@ class Command(BaseCommand):
         owner = get_user_model().objects.filter(username=username).first()
         if owner is None or owner.channel_accounts.exists() or owner.section_set.exists():
             raise CommandError("Create an empty local instructor account first.")
+        profile, _ = Profile.objects.get_or_create(user=owner)
+        profile.role = Profile.Role.ADMIN
+        profile.approved = True
+        profile.save(update_fields=["role", "approved"])
+        AIBehaviorConfig.objects.get_or_create(user=owner)
         for topic, title, body in (
             ("format", "Report format", "Please submit the team report as one PDF."),
             ("deadline", "Submission deadline", "The deadline is 5 pm Bangladesh time on 24 December 2026."),

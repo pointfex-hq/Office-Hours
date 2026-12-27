@@ -4,21 +4,33 @@ from django.db import models
 
 
 class Profile(models.Model):
-    """Per-user account metadata (role and onboarding state)."""
+    """Per-user account metadata (role, approval and onboarding state)."""
 
     class Role(models.TextChoices):
         OWNER = "owner", "Instructor owner"
         ASSISTANT = "assistant", "Assistant reviewer"
+        ADMIN = "admin", "Administrator"
 
     user = models.OneToOneField(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile"
     )
     role = models.CharField(max_length=16, choices=Role.choices, default=Role.OWNER)
+    approved = models.BooleanField(
+        default=True,
+        help_text="Whether the user may use the service. API registration sets this to False until an admin approves.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     @property
     def role_or_default(self):
         return self.role or self.Role.OWNER
+
+    @property
+    def is_approved(self):
+        # Superusers are always approved; everyone else needs explicit approval.
+        if self.user.is_superuser or self.user.is_staff:
+            return True
+        return bool(self.approved)
 
 
 class AIBehaviorConfig(models.Model):
@@ -55,7 +67,7 @@ class AIBehaviorConfig(models.Model):
         blank=True,
         help_text="Always-review rules, e.g. ['extension_request', 'human_request'].",
     )
-    updated_at = models.DateTimeField(auto_now=True)
+    updated_at = models.DateTimeField(auto_now_add=True)
 
     def effective_allowlist(self):
         data = self.allowlist_json or {}
