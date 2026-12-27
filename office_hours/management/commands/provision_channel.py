@@ -95,6 +95,13 @@ class Command(BaseCommand):
         account.save(update_fields=["credentials_ciphertext", "connection_status", "updated_at"])
         persist_automation_script(account)
 
+        if os.getenv("AUTOPILOT", "false").strip().lower() in ("true", "1", "yes"):
+            from messaging.services import delegation
+
+            delegation.set_allowlist(account, "sender", ["*"], user)
+            delegation.set_allowlist(account, "topic", ["*"], user)
+            delegation.set_mode(account, "auto_send", user)
+
         self.stdout.write(
             self.style.SUCCESS(
                 f"Provisioned {channel}:{account_ref} for {user.get_username()} "

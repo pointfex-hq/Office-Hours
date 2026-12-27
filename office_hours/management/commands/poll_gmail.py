@@ -34,11 +34,13 @@ def gmail_access_token(credentials):
     return json.loads(urllib.request.urlopen(request, timeout=15).read().decode())["access_token"]
 
 
-def list_message_ids(token, after_epoch):
-    query = urllib.parse.urlencode({
-        "q": "in:inbox after:%d" % after_epoch,
-        "maxResults": "25",
-    })
+def list_message_ids(token, after_epoch=None, recent_limit=40):
+    params = {"maxResults": str(recent_limit)}
+    if after_epoch:
+        params["q"] = "in:inbox after:%d" % after_epoch
+    else:
+        params["q"] = "in:inbox"
+    query = urllib.parse.urlencode(params)
     request = urllib.request.Request(
         "https://gmail.googleapis.com/gmail/v1/users/me/messages?" + query,
         headers={"Authorization": "Bearer " + token},
@@ -133,8 +135,10 @@ class Command(BaseCommand):
         try:
             after_epoch = int(account.sync_marker)
         except (TypeError, ValueError):
-            after_epoch = int(time.time()) - 3600
-        message_ids = list_message_ids(token, after_epoch)
+            after_epoch = None
+        message_ids = list_message_ids(token, after_epoch, 40)
+        if not after_epoch and not message_ids:
+            message_ids = list_message_ids(token, None, 40)
 
         ingested = 0
         for message_id in message_ids:
