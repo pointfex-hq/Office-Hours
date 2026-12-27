@@ -30,9 +30,10 @@ class Command(BaseCommand):
             if not email and not password:
                 continue
             if not email or not password:
-                raise CommandError(
-                    f"Set both ADMIN_{index}_EMAIL and ADMIN_{index}_PASSWORD"
+                self.stderr.write(
+                    f"Skipping ADMIN_{index}: both email and password must be set."
                 )
+                continue
             if len(password) < 10:
                 raise CommandError(f"ADMIN_{index}_PASSWORD must be at least 10 characters")
 
