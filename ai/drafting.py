@@ -137,6 +137,10 @@ def _knowledge_version(inbound):
 
 def autopilot_eligible(inbound, behavior=None):
     """Return a hold reason or None when autopilot may act (FR-04)."""
+    from accounts.models import SystemSettings
+
+    if not SystemSettings.get().autopilot_master_enabled:
+        return "master_disabled"
     account = inbound.account
     if account.mode != account.Mode.AUTO_SEND:
         return "review_mode"

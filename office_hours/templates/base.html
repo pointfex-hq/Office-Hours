@@ -12,6 +12,7 @@
     window.CSRF_TOKEN = "{{ csrf_token }}";
     window.APP_STATE = {
       authenticated: {{ user.is_authenticated|yesno:"true,false" }},
+      approved: {{ user.is_authenticated|yesno:"true,false" }} && {% if user.is_authenticated %}{% if user.is_superuser or user.is_staff %}true{% else %}{{ user.profile.is_approved|yesno:"true,false" }}{% endif %}{% else %}false{% endif %},
       user: {% if user.is_authenticated %}"{{ user.email|escapejs }}"{% else %}null{% endif %}
     };
   </script>

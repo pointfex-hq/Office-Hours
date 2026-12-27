@@ -370,8 +370,12 @@ img { max-width: 100%; }
 }
 .log-row .log-action { font-weight: 700; }
 
-/* Toasts */
-.toast-region { position: fixed; right: 18px; bottom: 18px; display: grid; gap: 10px; z-index: 80; }
+.approval-banner {
+  background: #fff3cd; color: #664d03; border-bottom: 1px solid #ffe69c;
+  padding: 12px 0; font-size: 0.9rem; font-weight: 600;
+}
+.approval-banner .btn { font-size: 0.8rem; }
+body.is-pending .card, body.is-pending .panel { opacity: 0.92; }
 .toast {
   background: var(--ink); color: #fff; border-radius: var(--radius-sm); padding: 13px 17px;
   box-shadow: var(--shadow-lg); font-size: 0.92rem; font-weight: 600; max-width: 340px;

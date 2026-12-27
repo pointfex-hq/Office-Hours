@@ -15,4 +15,6 @@ urlpatterns = [
     path("api/cms/users", views.cms_users, name="cms-users"),
     path("api/cms/users/<int:user_id>/approve", views.cms_approve, name="cms-approve"),
     path("api/cms/users/<int:user_id>/revoke", views.cms_revoke, name="cms-revoke"),
+    path("api/cms/autopilot-master", views.cms_autopilot_master, name="cms-autopilot-master"),
+    path("api/cms/autopilot-master/toggle", views.cms_autopilot_master_toggle, name="cms-autopilot-master-toggle"),
 ]

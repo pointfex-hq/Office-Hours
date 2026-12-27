@@ -27,7 +27,6 @@ class Profile(models.Model):
 
     @property
     def is_approved(self):
-        # Superusers are always approved; everyone else needs explicit approval.
         if self.user.is_superuser or self.user.is_staff:
             return True
         return bool(self.approved)
@@ -78,3 +77,26 @@ class AIBehaviorConfig(models.Model):
 
     def effective_exceptions(self):
         return [str(rule) for rule in (self.exception_rules_json or [])]
+
+
+class SystemSettings(models.Model):
+    """Singleton holding platform-wide switches (admin-controlled)."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    autopilot_master_enabled = models.BooleanField(
+        default=True,
+        help_text="Master switch for autopilot. When off, no channel auto-sends.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "system settings"
+
+    @classmethod
+    def get(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)

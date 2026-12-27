@@ -117,6 +117,37 @@
     return '<span class="badge ' + (BADGE_CLASS[key] || "badge-neutral") + '">' + escapeHtml(label) + "</span>";
   }
 
+  /* ---------------------------------------------------- approval banner */
+
+  function initApprovalBanner() {
+    if (!(window.APP_STATE && window.APP_STATE.authenticated && !window.APP_STATE.approved)) return;
+    var banner = document.createElement("div");
+    banner.className = "approval-banner";
+    banner.innerHTML =
+      '<div class="container" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
+        '<span><strong>Your account is pending approval.</strong> You can explore the dashboard, but actions are disabled until an administrator approves you. This page checks again every 5 seconds.</span>' +
+        '<a class="btn btn-small btn-secondary" href="/pending">Check status</a>' +
+      '</div>';
+    var header = document.querySelector(".site-header");
+    if (header) header.insertAdjacentElement("afterend", banner);
+    else document.body.prepend(banner);
+    document.body.classList.add("is-pending");
+    // Disable interactive controls (keep navigation and sign-out working).
+    document.querySelectorAll("button, input, select, textarea").forEach(function (el) {
+      if (el.closest("[data-logout]")) return;
+      if (el.closest(".site-header")) return;
+      if (el.type === "button" && el.dataset.navToggle) return;
+      el.disabled = true;
+    });
+    document.querySelectorAll("form").forEach(function (form) {
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        toast("Account pending administrator approval", "error");
+      }, true);
+    });
+  }
+  initApprovalBanner();
+
   /* --------------------------------------------------------------- chrome */
 
   var navToggle = document.querySelector("[data-nav-toggle]");
@@ -179,7 +210,7 @@
           body: payload, noRedirect: true
         });
         storeTokens(result);
-        window.location.href = kind === "register" ? "/pending" : "/dashboard";
+        window.location.href = kind === "register" ? "/dashboard" : "/dashboard";
       } catch (error) {
         if (alertSlot) {
           alertSlot.innerHTML = '<div class="alert alert-error">' + escapeHtml(error.message) + "</div>";
@@ -907,6 +938,29 @@
     if (!root) return;
     var list = root.querySelector("[data-cms-users]");
     var count = root.querySelector("[data-cms-count]");
+
+    var masterToggle = root.querySelector("[data-autopilot-master]");
+    var masterLabel = root.querySelector("[data-autopilot-label]");
+    async function refreshMaster() {
+      try {
+        var data = await api("/api/cms/autopilot-master");
+        if (masterToggle) masterToggle.checked = data.enabled;
+        if (masterLabel) masterLabel.textContent = data.enabled ? "Autopilot on" : "Autopilot off";
+      } catch (error) {
+        if (masterLabel) masterLabel.textContent = "unavailable";
+      }
+    }
+    if (masterToggle) {
+      masterToggle.addEventListener("change", async function () {
+        try {
+          var data = await api("/api/cms/autopilot-master/toggle", { body: { enabled: masterToggle.checked } });
+          masterToggle.checked = data.enabled;
+          if (masterLabel) masterLabel.textContent = data.enabled ? "Autopilot on" : "Autopilot off";
+          toast(data.enabled ? "Autopilot enabled globally" : "Autopilot disabled globally", "success");
+        } catch (error) { toast(error.message, "error"); }
+      });
+    }
+    refreshMaster();
 
     async function refresh() {
       try {

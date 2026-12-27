@@ -3,6 +3,8 @@ import json
 
 from django.test import Client, TestCase
 
+from accounts.models import Profile
+from django.contrib.auth import get_user_model
 from packages.models import Package, Subscription
 
 
@@ -15,6 +17,8 @@ class PackageTests(TestCase):
         self.client = Client()
         post(self.client, "/api/auth/register",
              {"email": "owner@example.edu", "password": "strong-password-1"})
+        user = get_user_model().objects.get(email="owner@example.edu")
+        Profile.objects.filter(user=user).update(approved=True)
         # The starter/pro/business tiers are seeded by the packages migrations.
 
     def test_list_requires_sign_in(self):

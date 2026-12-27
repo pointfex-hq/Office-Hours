@@ -71,14 +71,12 @@ def register_page(request):
 
 @login_required
 @require_safe
-@approved_page
 def packages_page(request):
     return render(request, "packages.html")
 
 
 @login_required
 @require_safe
-@approved_page
 def onboarding_page(request):
     return render(request, "onboarding.html")
 
@@ -86,7 +84,6 @@ def onboarding_page(request):
 @login_required
 @never_cache
 @require_safe
-@approved_page
 def dashboard(request):
     return render(request, "dashboard.html")
 
@@ -94,7 +91,6 @@ def dashboard(request):
 @login_required
 @never_cache
 @require_safe
-@approved_page
 def inbox_page(request):
     return render(request, "inbox.html")
 
@@ -102,7 +98,6 @@ def inbox_page(request):
 @login_required
 @never_cache
 @require_safe
-@approved_page
 def settings_page(request):
     return render(request, "settings.html")
 
@@ -110,7 +105,6 @@ def settings_page(request):
 @login_required
 @never_cache
 @require_safe
-@approved_page
 def history_page(request):
     return render(request, "history.html")
 

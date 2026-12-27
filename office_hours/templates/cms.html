@@ -11,6 +11,21 @@
       </div>
       <a class="btn btn-secondary" href="{% url 'dashboard' %}">Back to dashboard</a>
     </div>
+    <div class="card card-pad-lg" style="margin-bottom:22px">
+      <div class="conn-head">
+        <div>
+          <h2 style="margin:0;font-size:1.15rem">Autopilot master switch</h2>
+          <p class="muted" style="margin:4px 0 0">
+            When off, no channel auto-sends — every message waits in the review queue. Use this as the kill switch for your personal mailbox.
+          </p>
+        </div>
+        <label class="switch">
+          <input type="checkbox" data-autopilot-master>
+          <span class="switch-track"></span>
+          <span data-autopilot-label>Checking…</span>
+        </label>
+      </div>
+    </div>
     <div class="panel">
       <div class="panel-header">
         <h2 style="margin:0;font-size:1.1rem">User accounts</h2>

@@ -228,3 +228,34 @@ def cms_revoke(request, user_id):
         actor=request.user, action="admin.revoke", detail=f"user={user.pk} {user.email}"
     )
     return JsonResponse({"approved": False, "user_id": user.pk})
+
+
+# ------------------------------------------------------------------- system settings
+
+
+@admin_required
+@require_safe
+def cms_autopilot_master(request):
+    from accounts.models import SystemSettings
+
+    settings_obj = SystemSettings.get()
+    return JsonResponse({"enabled": settings_obj.autopilot_master_enabled})
+
+
+@admin_required
+@require_POST
+def cms_autopilot_master_toggle(request):
+    from accounts.models import SystemSettings
+
+    payload = _body(request) or {}
+    settings_obj = SystemSettings.get()
+    settings_obj.autopilot_master_enabled = bool(payload.get("enabled", not settings_obj.autopilot_master_enabled))
+    settings_obj.save(update_fields=["autopilot_master_enabled", "updated_at"])
+    from messaging.models import AuditEvent
+
+    AuditEvent.objects.create(
+        actor=request.user,
+        action="admin.autopilot_master",
+        detail=f"enabled={settings_obj.autopilot_master_enabled}",
+    )
+    return JsonResponse({"enabled": settings_obj.autopilot_master_enabled})
