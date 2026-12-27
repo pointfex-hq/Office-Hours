@@ -97,7 +97,10 @@ def register(request):
         user.first_name = name
         user.save(update_fields=["first_name"])
     # New accounts wait for administrator approval before they can use the service.
-    Profile.objects.create(user=user, role=Profile.Role.OWNER, approved=False)
+    profile, _ = Profile.objects.get_or_create(user=user)
+    profile.role = Profile.Role.OWNER
+    profile.approved = False
+    profile.save(update_fields=["role", "approved"])
     AIBehaviorConfig.objects.get_or_create(user=user)
     from django.contrib.auth import login as session_login
 

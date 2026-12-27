@@ -103,7 +103,10 @@ class IntegratedPortalTests(TestCase):
         other = get_user_model().objects.create_user("other")
         from accounts.models import Profile
 
-        Profile.objects.create(user=other, role=Profile.Role.OWNER, approved=True)
+        profile, _ = Profile.objects.get_or_create(user=other)
+        profile.role = Profile.Role.OWNER
+        profile.approved = True
+        profile.save(update_fields=["role", "approved"])
         self.client.force_login(other)
         self.assertEqual(
             self.client.post(f"/api/review/{item.pk}/dismiss").status_code, 404
