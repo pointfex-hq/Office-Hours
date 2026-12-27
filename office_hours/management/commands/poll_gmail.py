@@ -60,8 +60,11 @@ def fetch_message(token, message_id):
     return json.loads(urllib.request.urlopen(request, timeout=15).read().decode())
 
 
-def poll_account(account):
+def poll_account(account, force_recent=False):
     """Run one poll pass for a single Gmail connection.
+
+    With ``force_recent=True`` the sync marker is ignored and the most recent
+    40 inbox messages are fetched (new ones ingested, existing ones deduped).
 
     Returns a dict with ``scanned``, ``ingested`` and ``errors`` keys. Safe to
     call from the CLI or from an on-demand scan endpoint.
@@ -78,13 +81,16 @@ def poll_account(account):
         return {"scanned": 0, "ingested": 0, "errors": ["missing refresh token"]}
 
     token = gmail_access_token(credentials)
-    try:
-        after_epoch = int(account.sync_marker)
-    except (TypeError, ValueError):
-        after_epoch = None
-    message_ids = list_message_ids(token, after_epoch, 40)
-    if not after_epoch and not message_ids:
+    if force_recent:
         message_ids = list_message_ids(token, None, 40)
+    else:
+        try:
+            after_epoch = int(account.sync_marker)
+        except (TypeError, ValueError):
+            after_epoch = None
+        message_ids = list_message_ids(token, after_epoch, 40)
+        if not after_epoch and not message_ids:
+            message_ids = list_message_ids(token, None, 40)
 
     ingested = 0
     for message_id in message_ids:

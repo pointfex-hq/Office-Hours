@@ -399,6 +399,7 @@
 
   function connectionCard(connection) {
     var statusState = connection.is_connected ? connection.connection_status : "error";
+    var autopilotOn = connection.mode === "auto_send";
     return (
       '<article class="card conn-card" data-conn-card="' + connection.id + '">' +
         '<div class="conn-head">' +
@@ -407,12 +408,16 @@
         "</div>" +
         '<div class="muted" style="font-size:0.88rem">Account ref: ' + escapeHtml(connection.account_id) + "</div>" +
         '<div class="conn-controls">' +
-          '<div class="segmented" role="group" aria-label="Mode for ' + escapeHtml(connection.channel) + '">' +
-            '<button data-mode="review" class="' + (connection.mode === "review" ? "is-active" : "") + '">Review</button>' +
-            '<button data-mode="auto_send" class="' + (connection.mode === "auto_send" ? "is-active" : "") + '">Autopilot</button>' +
-          "</div>" +
-          '<label class="switch"><input type="checkbox" data-pause ' + (connection.is_paused ? "checked" : "") + '>' +
-            '<span class="switch-track"></span><span>' + (connection.is_paused ? "Paused" : "Active") + "</span></label>" +
+          '<label class="switch" title="Autopilot: the AI sends eligible replies automatically. Off = every reply waits for your review.">' +
+            '<input type="checkbox" data-autopilot ' + (autopilotOn ? "checked" : "") + '>' +
+            '<span class="switch-track"></span>' +
+            '<span>' + (autopilotOn ? "Autopilot: ON" : "Autopilot: OFF (review)") + "</span>" +
+          "</label>" +
+          '<label class="switch" title="Pause this channel: no outbound replies are sent while this is checked.">' +
+            '<input type="checkbox" data-pause ' + (connection.is_paused ? "checked" : "") + '>' +
+            '<span class="switch-track"></span>' +
+            '<span>' + (connection.is_paused ? "Paused" : "Sending active") + "</span>" +
+          "</label>" +
         "</div>" +
       "</article>"
     );
@@ -437,23 +442,27 @@
           : '<div class="card"><h3>No channels connected</h3><p class="muted">Start the guided onboarding to connect WhatsApp Business and Gmail.</p><a class="btn btn-primary" href="/onboarding">Start onboarding</a></div>';
         bar.querySelectorAll("[data-conn-card]").forEach(function (card) {
           var id = card.dataset.connCard;
-          card.querySelectorAll("[data-mode]").forEach(function (button) {
-            button.addEventListener("click", async function () {
+          var autopilot = card.querySelector("[data-autopilot]");
+          if (autopilot) {
+            autopilot.addEventListener("change", async function () {
+              var mode = autopilot.checked ? "auto_send" : "review";
               try {
-                await api("/api/connections/" + id + "/mode", { body: { mode: button.dataset.mode } });
-                toast("Mode updated", "success");
-                refresh();
+                await api("/api/connections/" + id + "/mode", { body: { mode: mode } });
+                toast(autopilot.checked
+                  ? "Autopilot ON — the AI now sends eligible replies automatically"
+                  : "Autopilot OFF — replies wait for your review", "success");
               } catch (error) { toast(error.message, "error"); }
+              refresh();
             });
-          });
+          }
           var pause = card.querySelector("[data-pause]");
           if (pause) {
             pause.addEventListener("change", async function () {
               try {
                 await api("/api/connections/" + id + "/pause", { body: { paused: pause.checked } });
-                toast(pause.checked ? "Channel paused" : "Channel resumed", "success");
-                refresh();
+                toast(pause.checked ? "Channel paused — no replies will be sent" : "Channel resumed", "success");
               } catch (error) { toast(error.message, "error"); }
+              refresh();
             });
           }
         });
@@ -493,7 +502,7 @@
         var history = await api("/api/history");
         if (recent) {
           recent.innerHTML = history.items.length
-            ? history.items.slice(0, 8).map(historyRow).join("")
+            ? history.items.slice(0, 40).map(historyRow).join("")
             : '<p class="muted">No messages captured yet. Click Refresh & scan inbox, or send a real email to the connected mailbox.</p>';
         }
       } catch (error) { /* non-fatal */ }

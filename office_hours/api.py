@@ -240,6 +240,11 @@ def connection_mode(request, account_id):
     if mode not in ChannelAccount.Mode.values:
         return JsonResponse({"error": "invalid_mode"}, status=400)
     delegation.set_mode(account, mode, request.user)
+    if mode == ChannelAccount.Mode.AUTO_SEND and not account.allowlist.filter(kind="sender").exists():
+        # Switching Autopilot on from the dashboard means "handle everyone";
+        # without this the empty allowlist would silently hold every message.
+        delegation.set_allowlist(account, "sender", ["*"], request.user)
+        delegation.set_allowlist(account, "topic", ["*"], request.user)
     return JsonResponse({"connection": _connection_payload(account)})
 
 
@@ -389,9 +394,9 @@ def inbox_feed(request):
     return JsonResponse({"items": items, "count": len(items)})
 
 
-@require_safe
+@require_POST
 def scan_now(request):
-    """On-demand scan: fetch the latest mail for the owner's connections."""
+    """On-demand scan: fetch the latest 40 inbox mails for the owner's connections."""
     denied = _guard(request)
     if denied:
         return denied
@@ -401,7 +406,10 @@ def scan_now(request):
     totals = {"scanned": 0, "ingested": 0, "errors": []}
     details = []
     for account in accounts:
-        result = poll_account(account)
+        try:
+            result = poll_account(account, force_recent=True)
+        except Exception as error:
+            result = {"scanned": 0, "ingested": 0, "errors": [str(error)]}
         totals["scanned"] += result["scanned"]
         totals["ingested"] += result["ingested"]
         totals["errors"].extend(result["errors"])

@@ -124,3 +124,23 @@ class PortalPageTests(TestCase):
         self.assertTrue(paused["connection"]["is_paused"])
         disconnected = post(self.auth, f"/api/connections/{account_id}/disconnect", {}).json()
         self.assertFalse(disconnected["connection"]["is_connected"])
+
+    def test_enabling_autopilot_seeds_wildcard_allowlist(self):
+        from messaging.models import ChannelAccount
+
+        account_id = post(self.auth, "/api/connections/create", {
+            "channel": "whatsapp", "account_id": "demo-wa", "credentials": {},
+        }).json()["connection"]["id"]
+        account = ChannelAccount.objects.get(pk=account_id)
+        self.assertEqual(account.allowlist.count(), 0)
+
+        post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "auto_send"})
+        account.refresh_from_db()
+        self.assertEqual(account.mode, "auto_send")
+        self.assertTrue(account.allowlist.filter(kind="sender", value="*").exists())
+        self.assertTrue(account.allowlist.filter(kind="topic", value="*").exists())
+
+        # Switching off and on again does not duplicate entries.
+        post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "review"})
+        post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "auto_send"})
+        self.assertEqual(account.allowlist.filter(kind="sender").count(), 1)
