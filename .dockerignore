@@ -2,6 +2,7 @@
 **
 !manage.py
 !requirements.txt
+!docker-entrypoint.sh
 !office_hours/
 !office_hours/**/*.py
 !office_hours/*.py

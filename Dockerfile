@@ -16,9 +16,12 @@ COPY accounts ./accounts
 COPY packages ./packages
 COPY ai ./ai
 COPY scripts ./scripts
+COPY docker-entrypoint.sh ./
 RUN DJANGO_SECRET_KEY=build-only-not-a-secret ALLOWED_HOSTS=build.invalid \
     DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build \
-    python manage.py collectstatic --noinput
+    python manage.py collectstatic --noinput \
+    && mkdir -p /srv/data \
+    && chown -R 10001:10001 /srv/data
 USER 10001:10001
 EXPOSE 8000
-CMD ["sh","-ec","exec gunicorn --bind 0.0.0.0:${PORT:-8000} office_hours.wsgi:application"]
+CMD ["sh", "docker-entrypoint.sh"]
