@@ -134,17 +134,17 @@
   --foreground: #17202e;
   --card: #ffffff;
   --card-foreground: #17202e;
-  --primary: #3158d4;
+  --primary: #2849b8;
   --primary-foreground: #ffffff;
   --secondary: #eef1f7;
   --secondary-foreground: #344054;
   --muted: #f1f3f6;
-  --muted-foreground: #778196;
+  --muted-foreground: #5f6b7d;
   --accent: #edf1ff;
   --accent-foreground: #2946aa;
   --border: #e7eaf0;
   --input: #dfe4ec;
-  --ring: #8197ed;
+  --ring: #5268b7;
   --radius: .7rem;
 }
 
@@ -384,6 +384,52 @@ button { cursor: pointer; }
 .pending-page h1 { margin: 7px 0 0; font-size: 28px; letter-spacing: -.05em; }
 .pending-page p { max-width: 430px; margin: 0 0 8px; color: #778196; font-size: 12px; line-height: 1.7; }
 .mobile-menu, .mobile-backdrop { display: none; }
+
+/* Keep small secondary copy readable on light surfaces (WCAG AA contrast). */
+.breadcrumbs,
+.app-footer,
+.page-title-row p,
+.metric-top,
+.metric-note,
+.channel-info span,
+.activity-item span:not(.activity-bullet),
+.empty-hint,
+.message-table-head,
+.message-main span,
+.message-main small,
+.message-date,
+.message-channel,
+.inbox-row-copy small,
+.inbox-row-meta,
+.inbox-preview,
+.ai-heading span:not(.ai-spark),
+.ai-reason,
+.empty-state,
+.empty-state p,
+.connection-card-foot,
+.connection-safety,
+.model-label,
+.package-card-content > div span,
+.source-row span,
+.admin-user-row span,
+.auth-subtitle,
+.auth-switch,
+.auth-legal,
+.hero-copy > p,
+.hero-trust,
+.landing-nav > div,
+.preview-top small,
+.landing-benefits p,
+.landing-safety p,
+.landing-footer,
+.pending-page p {
+  color: #5f6b7d;
+}
+
+.hero-copy h1 em,
+.landing-safety {
+  color: #4059b6;
+}
 
 @media (max-width: 1050px) {
   .page-content { padding-inline: 24px; }
