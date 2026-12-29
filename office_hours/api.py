@@ -21,6 +21,7 @@ from messaging.services.automation import persist_automation_script
 from accounts.middleware import user_approved
 
 SECRET_FIELDS = ("access_token", "app_secret", "client_secret", "refresh_token", "verify_token")
+POLL_INTERVAL_CHOICES = (15, 30, 60, 120, 300)
 logger = logging.getLogger(__name__)
 
 
@@ -86,6 +87,8 @@ def _connection_payload(account):
         "is_paused": account.paused,
         "is_connected": account.connected,
         "dry_run": account.dry_run,
+        "poll_interval_seconds": account.poll_interval_seconds,
+        "last_polled_at": account.last_polled_at.isoformat() if account.last_polled_at else None,
         "policy_version": account.policy_version,
         "credential_fields": _credential_fields(account),
         "automation_script": account.automation_script_json or {},
@@ -300,6 +303,43 @@ def connection_pause(request, account_id):
 
 
 @require_POST
+def connection_poll_interval(request, account_id):
+    denied = _guard(request)
+    if denied:
+        return denied
+    account = _account(request, account_id)
+    if account.channel != Channel.GMAIL:
+        return JsonResponse(
+            {"error": "unsupported_channel", "detail": "Polling intervals apply to Gmail only"},
+            status=400,
+        )
+    payload = _body(request)
+    if not isinstance(payload, dict):
+        return JsonResponse({"error": "invalid_payload"}, status=400)
+    interval = payload.get("poll_interval_seconds")
+    if (
+        isinstance(interval, bool)
+        or not isinstance(interval, int)
+        or interval not in POLL_INTERVAL_CHOICES
+    ):
+        return JsonResponse(
+            {
+                "error": "invalid_poll_interval",
+                "detail": "Choose 15, 30, 60, 120 or 300 seconds",
+            },
+            status=400,
+        )
+    account.poll_interval_seconds = interval
+    account.save(update_fields=["poll_interval_seconds", "updated_at"])
+    AuditEvent.objects.create(
+        actor=request.user,
+        action="gmail.poll_interval",
+        detail=f"account={account.pk} seconds={interval}",
+    )
+    return JsonResponse({"connection": _connection_payload(account)})
+
+
+@require_POST
 def connection_disconnect(request, account_id):
     denied = _guard(request)
     if denied:
@@ -413,6 +453,7 @@ def inbox_feed(request):
             {
                 "inbound_id": inbound.pk,
                 "channel": inbound.channel,
+                "mode": inbound.account.mode,
                 "sender": inbound.sender.sender_ref,
                 "body": inbound.text,
                 "flags": inbound.flags or [],

@@ -86,6 +86,24 @@ def _extract_json(text):
         raise AIError("Model output did not contain JSON") from None
 
 
+def _completion_content(endpoint, payload, headers, *, provider):
+    request = urllib.request.Request(
+        endpoint,
+        data=json.dumps(payload).encode("utf-8"),
+        method="POST",
+        headers=headers,
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
+        raise AIError(f"{provider} request failed: {type(error).__name__}") from None
+    try:
+        return str(body["choices"][0]["message"]["content"]).strip()
+    except (KeyError, IndexError, TypeError):
+        raise AIError(f"{provider} response shape unexpected") from None
+
+
 class DeterministicAdapter:
     """Structured drafting from approved knowledge when no API key exists."""
 
@@ -256,6 +274,20 @@ class HttpChatAdapter:
             }
         ).encode("utf-8")
 
+    def rephrase(self, *, prompt, system):
+        """Return one plain-text rewrite using the configured chat provider."""
+        payload = {
+            "model": self._model(),
+            "messages": [
+                {"role": "system", "content": system},
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": 0.4,
+        }
+        return _completion_content(
+            self.endpoint, payload, self._headers(), provider=self.name
+        )
+
     def build_prompt(self, *, message, channel, behavior, evidence=None):
         """Compose the drafting prompt from the owner's behavior config."""
         knowledge_parts = []
@@ -338,6 +370,34 @@ class GeminiAdapter:
     endpoint = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     default_model = "gemini-2.0-flash"
     key_env = "GEMINI_API_KEY"
+
+    def rephrase(self, *, prompt, system):
+        key = os.getenv(self.key_env, "") or os.getenv("AI_API_KEY", "")
+        model = os.getenv("AI_MODEL", "") or self.default_model
+        url = self.endpoint.format(model=model) + "?key=" + key
+        payload = {
+            "contents": [{"parts": [{"text": system + "\n\n" + prompt}]}]
+        }
+        request = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            method="POST",
+            headers={"Content-Type": "application/json"},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                body = json.loads(response.read().decode("utf-8"))
+            return str(body["candidates"][0]["content"]["parts"][0]["text"]).strip()
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            OSError,
+            ValueError,
+            TypeError,
+            KeyError,
+            IndexError,
+        ):
+            raise AIError("gemini rewrite request failed") from None
 
     def generate(self, *, message, channel, behavior, evidence=None):
         key = os.getenv(self.key_env, "") or os.getenv("AI_API_KEY", "")

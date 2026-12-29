@@ -267,6 +267,14 @@ button { cursor: pointer; }
 .reply-preview { padding: 13px; border: 1px solid #dfe5f6; border-radius: 9px; background: #f7f8ff; color: #414d63; font-size: 11px; line-height: 1.7; white-space: pre-wrap; }
 .draft-options { display: flex; gap: 6px; margin: 10px 0 7px; }
 .draft-options button { height: 25px; padding-inline: 9px; font-size: 9px; text-transform: capitalize; }
+.rephrase-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; align-items: end; gap: 8px; margin: 12px 0 4px; }
+.rephrase-controls .form-field { min-width: 0; }
+.rephrase-controls .inline-flex { min-height: 36px; }
+.draft-length-note { margin: 3px 0 7px; color: #536174; font-size: 10px; }
+.reply-all-control { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 11px 12px; border: 1px solid #dfe5ef; border-radius: 9px; background: #fafbfc; }
+.reply-all-control > div { display: grid; gap: 2px; }
+.reply-all-control strong { color: #35455b; font-size: 11px; }
+.reply-all-control span { color: #536174; font-size: 10px; line-height: 1.45; }
 .reply-editor { min-height: 130px; color: #414d63; font-size: 11px; line-height: 1.65; }
 .ai-reason { margin: 9px 0; color: #8b94a4; font-size: 9px; }
 .detail-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 15px; }
@@ -293,6 +301,9 @@ button { cursor: pointer; }
 .connection-card-head { display: flex; align-items: center; justify-content: space-between; }
 .connection-card-foot { display: flex; justify-content: space-between; color: #8992a2; font-size: 10px; }
 .connection-card-foot strong { margin-left: 4px; color: #505b6d; font-weight: 620; }
+.poll-interval-control { display: grid; grid-template-columns: auto minmax(110px, 1fr); align-items: center; gap: 7px 10px; margin-top: 10px; }
+.poll-interval-control label { color: #536174; font-size: 11px; }
+.poll-interval-control span { grid-column: 1 / -1; color: #536174; font-size: 10px; line-height: 1.45; }
 .connection-script { overflow: auto; max-height: 220px; padding: 12px; border-radius: 8px; background: #f4f6fa; color: #59657a; font-size: 9px; }
 .connection-safety { display: flex; gap: 7px; margin: 0; color: #858fa0; font-size: 9px; line-height: 1.55; }
 .connection-safety svg { flex: none; color: #6075d1; }
@@ -450,6 +461,10 @@ button { cursor: pointer; }
   .inbox-toolbar [role="tablist"] { width: 100%; }
   .inbox-toolbar [role="tab"] { flex: 1; padding-inline: 6px; }
   .detail-actions > button { flex: 1; }
+  .rephrase-controls { grid-template-columns: 1fr 1fr; }
+  .rephrase-controls > button { grid-column: 1 / -1; }
+  .poll-interval-control { grid-template-columns: 1fr; }
+  .poll-interval-control span { grid-column: auto; }
   .landing-nav .inline-flex { height: 32px; padding-inline: 9px; font-size: 9px; }
   .landing-footer > span { max-width: 145px; text-align: right; }
   .metric-card [data-slot="card-content"] { padding: 14px; }

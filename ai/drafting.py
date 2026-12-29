@@ -2,12 +2,77 @@
 from django.db import transaction
 from django.utils import timezone
 
-from ai.adapters import DeterministicAdapter, get_adapter, substitute
+from ai.adapters import (
+    AIError,
+    DEFAULT_SYSTEM_PROMPT,
+    DeterministicAdapter,
+    get_adapter,
+    substitute,
+)
 from ai.models import DraftBundle
 from messaging.models import AuditEvent, OutboundReservation
 from messaging.services import approvals, delegation, dispatch
 
 ALWAYS_REVIEW_FLAGS = {"extension_request", "human_request", "attachment", "sensitive"}
+REPHRASE_TONES = {
+    "professional": "Professional, polished, and respectful",
+    "friendly": "Friendly, approachable, and clear",
+    "warm": "Warm, encouraging, and personal",
+    "empathetic": "Empathetic, patient, and supportive",
+    "concise": "Direct and concise while still courteous",
+}
+REPLY_LENGTHS = {
+    "short": (25, 50),
+    "standard": (50, 100),
+    "detailed": (100, 160),
+}
+
+
+def rephrase_draft(inbound, *, current_draft, tone, length, adapter=None):
+    """Generate a review-only rephrase with an explicit tone and size target."""
+    from accounts.models import AIBehaviorConfig
+
+    tone = str(tone or "").strip().lower()
+    length = str(length or "").strip().lower()
+    if tone not in REPHRASE_TONES:
+        raise ValueError("Choose a supported tone")
+    if length not in REPLY_LENGTHS:
+        raise ValueError("Choose a supported reply length")
+
+    adapter = adapter or get_adapter()
+    if not callable(getattr(adapter, "rephrase", None)):
+        raise AIError("A configured AI provider is required for rephrasing")
+
+    behavior, _ = AIBehaviorConfig.objects.get_or_create(user=inbound.account.owner)
+    evidence = evidence_snippets(inbound)
+    minimum, maximum = REPLY_LENGTHS[length]
+    knowledge_parts = []
+    if behavior.knowledge_base_text.strip():
+        knowledge_parts.append(behavior.knowledge_base_text.strip())
+    knowledge_parts.extend(snippet.strip() for snippet in evidence if snippet.strip())
+    knowledge = (
+        "\n".join(f"- {snippet}" for snippet in knowledge_parts) or "- None provided"
+    )
+    prompt = (
+        "Rephrase the current instructor reply for the student. Preserve its factual "
+        "meaning and do not invent policies, dates, promises, or details. Use only the "
+        "approved course evidence below. Return only the finished reply text, with no "
+        "heading, quotation marks, or explanation.\n\n"
+        f"Selected tone: {REPHRASE_TONES[tone]}.\n"
+        f"Target length: {minimum}–{maximum} words.\n\n"
+        f"Approved course evidence:\n{knowledge}\n\n"
+        f"Student's message:\n{inbound.text}\n\n"
+        f"Current reply to rephrase:\n{current_draft}"
+    )
+    persona = (behavior.persona or "").strip() or DEFAULT_SYSTEM_PROMPT
+    rewritten = adapter.rephrase(
+        prompt=prompt,
+        system=persona + "\nDo not send the reply; return a draft for human review only.",
+    )
+    rewritten = str(rewritten or "").strip()
+    if not rewritten or len(rewritten) > 10000:
+        raise AIError("AI provider returned an unusable rewrite")
+    return rewritten
 
 
 def evidence_snippets(inbound):

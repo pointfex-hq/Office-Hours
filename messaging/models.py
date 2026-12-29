@@ -83,6 +83,15 @@ class ChannelAccount(models.Model):
         default="",
         help_text="Unix timestamp of the last completed mailbox poll.",
     )
+    poll_interval_seconds = models.PositiveSmallIntegerField(
+        default=15,
+        help_text="Owner-selected Gmail polling interval in seconds.",
+    )
+    last_polled_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Timestamp of the last successful Gmail poll.",
+    )
     mode = models.CharField(
         max_length=20,
         choices=Mode.choices,
@@ -388,6 +397,10 @@ class OutboundReservation(models.Model):
     )
     hold_reason = models.CharField(max_length=64, blank=True, default="")
     outbound_provider_id = models.CharField(max_length=190, blank=True, default="")
+    reply_all = models.BooleanField(
+        default=False,
+        help_text="For Gmail, include the original To and Cc recipients in this reply.",
+    )
     submission_attempts = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

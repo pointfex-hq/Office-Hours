@@ -10,6 +10,7 @@ Implements the Gmail half of WBS B3/B4 against the shared intake contract:
 import base64
 import json
 import re
+from email.utils import getaddresses
 
 from django.db import transaction
 
@@ -136,6 +137,22 @@ def normalize_gmail_message(message, *, account_ref):
 
     sender = _email_of(header_map.get("from", ""))
     recipient = _email_of(header_map.get("to", "")) or str(account_ref)
+    reply_all_recipients = []
+    for header_name in ("to", "cc"):
+        reply_all_recipients.extend(
+            address.strip()
+            for _display_name, address in getaddresses([header_map.get(header_name, "")])
+            if address.strip()
+        )
+    # Preserve order while removing repeated addresses case-insensitively.
+    unique_recipients = []
+    seen_recipients = set()
+    for address in reply_all_recipients:
+        key = address.casefold()
+        if key not in seen_recipients:
+            seen_recipients.add(key)
+            unique_recipients.append(address)
+    reply_all_recipients = unique_recipients
     body = clean_message_body(
         str(message.get("snippet") or message.get("body") or "")
     ) or "[no body]"
@@ -158,6 +175,7 @@ def normalize_gmail_message(message, *, account_ref):
         "text": body,
         "flags": flags,
         "thread_ref": message_id_ref,
+        "reply_all_recipients": reply_all_recipients,
     }
 
 
@@ -185,8 +203,15 @@ def ingest_gmail_message(message, *, account):
     """Persist one Gmail message exactly once before acknowledging."""
     normalized = normalize_gmail_message(message, account_ref=account.account_ref)
     thread_ref = normalized.pop("thread_ref", "")
+    reply_all_recipients = normalized.pop("reply_all_recipients", [])
     inbound, created = intake.persist_inbound(normalized, account=account)
     if thread_ref:
         inbound.conversation.thread_ref = thread_ref
         inbound.conversation.save(update_fields=["thread_ref"])
+    if reply_all_recipients:
+        inbound.raw_payload = {
+            **(inbound.raw_payload or {}),
+            "gmail_reply_all_recipients": reply_all_recipients,
+        }
+        inbound.save(update_fields=["raw_payload"])
     return inbound, created

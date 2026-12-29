@@ -42,6 +42,11 @@ urlpatterns = [
     path("api/connections/<int:account_id>/mode", api.connection_mode, name="api-connection-mode"),
     path("api/connections/<int:account_id>/pause", api.connection_pause, name="api-connection-pause"),
     path(
+        "api/connections/<int:account_id>/poll-interval",
+        api.connection_poll_interval,
+        name="api-connection-poll-interval",
+    ),
+    path(
         "api/connections/<int:account_id>/disconnect",
         api.connection_disconnect,
         name="api-connection-disconnect",

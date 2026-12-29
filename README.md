@@ -28,7 +28,8 @@ Team Argon's one-instructor pilot supports reviewed and autopilot replies throug
 
 - **Portal frontend** — React 19 and shadcn/ui components, built with Vite and served from the Django image; landing, JWT-backed authentication, package selection, connection onboarding, an owner dashboard with per-channel mode and pause controls, a 3-option AI review queue, and AI behavior settings.
 - **Messaging platform** — WhatsApp and Gmail webhooks with signature verification, authenticated intake with once-only persistence, per-channel delegation, revision-bound approvals, one durable reservation per message and a pre-dispatch recheck with recovery.
-- **Per-owner connections** — each signed-in account saves and tests its own Gmail or WhatsApp credentials; Gmail bootstraps 40 recent inbox messages and checks Gmail History for new mail every 15 seconds by default.
+- **Per-owner connections** — each signed-in account saves and tests its own Gmail or WhatsApp credentials; Gmail bootstraps 40 recent inbox messages and checks Gmail History on a configurable 15-second to 5-minute interval per connection.
+- **Review controls** — Gmail replies can optionally include the original To/Cc recipients, and review drafts can be rephrased by tone and target length before approval.
 - **AI drafting engine** — structured accept/reject/neutral options with extracted variables and reasoning, from OpenAI, Gemini, Groq or OpenRouter, with a deterministic fallback so local runs and tests never need API keys.
 - **Deployment** — Dokploy-ready Docker image, operations runbook and release checklist in [DEPLOY.md](DEPLOY.md). Supabase Postgres is the requested hosted PostgreSQL provider; DevOps project provisioning and cost approval remain pending.
 

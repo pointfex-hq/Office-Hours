@@ -118,6 +118,25 @@ def fetch_message(token, message_id):
     return json.loads(urllib.request.urlopen(request, timeout=15).read().decode())
 
 
+def poll_due(account, *, now=None):
+    """Whether this owner's Gmail connection has reached its poll interval."""
+    if account.last_polled_at is None:
+        return True
+    now = now or timezone.now()
+    interval = max(15, min(300, int(account.poll_interval_seconds or 15)))
+    return now - account.last_polled_at >= timezone.timedelta(seconds=interval)
+
+
+def worker_sleep_interval(accounts, configured_interval):
+    """Wake at least as often as the shortest configured account schedule."""
+    interval = max(5, int(configured_interval))
+    account_intervals = [
+        max(15, min(300, int(account.poll_interval_seconds or 15)))
+        for account in accounts
+    ]
+    return min(interval, min(account_intervals)) if account_intervals else interval
+
+
 def poll_account(account, force_recent=False):
     """Run one poll pass for a single Gmail connection.
 
@@ -175,7 +194,8 @@ def poll_account(account, force_recent=False):
             on_inbound(inbound)
 
     account.sync_marker = new_marker
-    account.save(update_fields=["sync_marker"])
+    account.last_polled_at = timezone.now()
+    account.save(update_fields=["sync_marker", "last_polled_at"])
     return {"scanned": len(message_ids), "ingested": ingested, "errors": []}
 
 
@@ -219,6 +239,8 @@ class Command(BaseCommand):
             accounts = list(accounts)
             totals = {"scanned": 0, "ingested": 0, "errors": []}
             for account in accounts:
+                if not poll_due(account):
+                    continue
                 try:
                     result = poll_account(account)
                 except Exception as error:  # a poll failure must never kill the loop
@@ -252,4 +274,4 @@ class Command(BaseCommand):
                 self.stderr.write(f"resume sweep failed: {error}")
             if not options.get("watch"):
                 break
-            time.sleep(max(5, options["interval"]))
+            time.sleep(worker_sleep_interval(accounts, options["interval"]))

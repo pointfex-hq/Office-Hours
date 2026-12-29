@@ -180,6 +180,25 @@ class GmailApiAdapter:
         message["Subject"] = f"Re: {conversation.provider_conversation_id}"
         message["Date"] = formatdate(localtime=False)
         message["Message-ID"] = make_msgid()
+        from messaging.models import OutboundReservation
+
+        reservation = OutboundReservation.objects.filter(pk=reservation_id).select_related(
+            "inbound"
+        ).first()
+        if reservation and reservation.reply_all:
+            own_address = str(account.account_ref or "").strip().casefold()
+            sender_address = str(recipient_ref or "").strip().casefold()
+            cc_recipients = []
+            seen = {own_address, sender_address}
+            for address in (reservation.inbound.raw_payload or {}).get(
+                "gmail_reply_all_recipients", []
+            ):
+                address = str(address).strip()
+                if address and address.casefold() not in seen:
+                    seen.add(address.casefold())
+                    cc_recipients.append(address)
+            if cc_recipients:
+                message["Cc"] = ", ".join(cc_recipients)
         thread_ref = getattr(conversation, "thread_ref", "") or ""
         payload = {"raw": ""}
         if thread_ref:

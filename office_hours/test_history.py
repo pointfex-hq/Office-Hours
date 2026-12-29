@@ -1,5 +1,6 @@
 """History API tests: every message shows its reply and outcome."""
 import json
+from unittest.mock import patch
 
 from django.test import Client, TestCase
 
@@ -48,6 +49,33 @@ class HistoryTests(TestCase):
         self.assertTrue(item["reply"])
         self.assertIn("recommended", item)
         self.assertIn("sent_at", item)
+
+    def test_review_dispatch_persists_reply_all_choice(self):
+        from messaging.models import OutboundReservation
+
+        inbound_id = self.simulate().json()["inbound_ids"][0]
+        bundle = self.auth.get(f"/api/inbox/{inbound_id}/bundle").json()
+        selected = post(self.auth, f"/api/inbox/{inbound_id}/select", {
+            "option": bundle["recommended_option"],
+            "variables": {},
+        }).json()
+        revision = selected["revision"]
+        approved = post(self.auth, f"/api/review/{inbound_id}/approve", {
+            "revision": revision,
+        })
+        self.assertEqual(approved.status_code, 200)
+        from messaging.adapters import RecordingAdapter
+
+        with patch(
+            "messaging.services.dispatch._default_adapter",
+            return_value=RecordingAdapter(),
+        ):
+            dispatched = post(self.auth, f"/api/dispatch/{inbound_id}", {
+                "revision": revision,
+                "reply_all": True,
+            })
+        self.assertEqual(dispatched.status_code, 200)
+        self.assertTrue(OutboundReservation.objects.get(inbound_id=inbound_id).reply_all)
 
     def test_history_is_owner_scoped_and_guarded(self):
         self.simulate()

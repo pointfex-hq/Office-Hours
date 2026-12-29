@@ -5,13 +5,15 @@ rejection, inbound message to AI 3-option drafts, replay suppression,
 24-hour service window enforcement, Gmail suppression rules and threaded
 replies, and the atomic single-send reservation.
 """
+import base64
+import datetime as dt
 import hashlib
 import hmac
-import datetime as dt
 import json
 import os
 import threading
 import time
+from email import message_from_bytes
 import unittest
 from unittest.mock import patch
 
@@ -304,6 +306,60 @@ class GmailWebhookTests(TestCase):
         reservation = dispatch.reserve(inbound, revision=draft.revision, path="manual", actor=self.owner)
         result = dispatch.submit(reservation)
         self.assertIn(result.delivery, ("accepted", "delivered"))
+
+    def test_gmail_reply_all_ccs_original_other_recipients(self):
+        from ai.drafting import generate_bundle, select_option
+        from messaging.providers import GmailApiAdapter
+        from messaging.services import approvals
+
+        payload = {
+            "account_id": "instructor@example.edu",
+            "messages": [
+                gmail_message_payload(
+                    "gm-reply-all",
+                    sender="student@example.edu",
+                    extra_headers=[{"name": "Cc", "value": "colleague@example.edu"}],
+                )
+            ],
+        }
+        response = self.client.post(
+            self.sync_url,
+            data=json.dumps(payload),
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {RAW_TOKEN}",
+        )
+        self.assertEqual(response.status_code, 201)
+        inbound = InboundMessage.objects.get(provider_message_id="gm-reply-all")
+        self.assertEqual(
+            inbound.raw_payload["gmail_reply_all_recipients"],
+            ["instructor@example.edu", "colleague@example.edu"],
+        )
+        bundle, _ = generate_bundle(inbound)
+        _bundle, draft = select_option(inbound, bundle.recommended_option, actor=self.owner)
+        approval = approvals.approve(inbound, draft.revision, actor=self.owner)
+        reservation = dispatch.reserve(
+            inbound, revision=draft.revision, path="manual", actor=self.owner, approval=approval
+        )
+        reservation.reply_all = True
+        reservation.save(update_fields=["reply_all"])
+
+        with patch.object(GmailApiAdapter, "_access_token", return_value="test-access"), patch(
+            "messaging.providers._http_post",
+            return_value=(200, '{"id":"gmail-out-1"}'),
+        ) as send:
+            result = GmailApiAdapter(self.account).send_reply(
+                account=self.account,
+                conversation=inbound.conversation,
+                recipient_ref=inbound.sender.sender_ref,
+                text="Thanks for your message.",
+                reservation_id=reservation.pk,
+            )
+
+        self.assertEqual(result.provider_id, "gmail-out-1")
+        raw = send.call_args.kwargs["payload"]["raw"]
+        message = message_from_bytes(base64.urlsafe_b64decode(raw))
+        self.assertEqual(message["To"], "student@example.edu")
+        self.assertEqual(message["Cc"], "colleague@example.edu")
 
     def test_replayed_message_id_is_deduplicated(self):
         payload = {"account_id": "instructor@example.edu", "messages": [gmail_message_payload("gm-dupe")]}

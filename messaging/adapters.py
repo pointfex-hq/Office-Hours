@@ -58,12 +58,33 @@ class N8nAdapter:
     def send_reply(self, *, account, conversation, recipient_ref, text, reservation_id):
         if not self.base_url:
             raise TransportError("N8N_DISPATCH_URL is not configured")
+        from messaging.models import OutboundReservation
+
+        reservation = OutboundReservation.objects.filter(pk=reservation_id).select_related(
+            "inbound"
+        ).first()
+        reply_all_recipients = []
+        if reservation and reservation.reply_all:
+            excluded = {
+                str(account.account_ref or "").strip().casefold(),
+                str(recipient_ref or "").strip().casefold(),
+            }
+            seen = set(excluded)
+            for address in (reservation.inbound.raw_payload or {}).get(
+                "gmail_reply_all_recipients", []
+            ):
+                address = str(address).strip()
+                if address and address.casefold() not in seen:
+                    seen.add(address.casefold())
+                    reply_all_recipients.append(address)
         payload = json.dumps(
             {
                 "channel": account.channel,
                 "account_ref": account.account_ref,
                 "conversation_id": conversation.provider_conversation_id,
                 "recipient_id": recipient_ref,
+                "reply_all": bool(reservation and reservation.reply_all),
+                "reply_all_recipients": reply_all_recipients,
                 "text": text,
                 "reservation_id": reservation_id,
             }

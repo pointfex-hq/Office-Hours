@@ -184,8 +184,21 @@ def dispatch_now(request, inbound_id):
     inbound = InboundMessage.objects.filter(pk=inbound_id, account__owner=request.user).first()
     if inbound is None:
         return JsonResponse({"error": "not_found"}, status=404)
-    payload = _json_body(request) or {}
-    revision = int(payload.get("revision", 0))
+    payload = _json_body(request)
+    if not isinstance(payload, dict):
+        return JsonResponse({"error": "invalid_payload"}, status=400)
+    try:
+        revision = int(payload.get("revision", 0))
+    except (TypeError, ValueError):
+        return JsonResponse({"error": "invalid_revision"}, status=400)
+    reply_all = payload.get("reply_all", False)
+    if not isinstance(reply_all, bool):
+        return JsonResponse({"error": "invalid_reply_all"}, status=400)
+    if reply_all and inbound.channel != Channel.GMAIL:
+        return JsonResponse(
+            {"error": "unsupported_channel", "detail": "Reply all is available for Gmail only"},
+            status=400,
+        )
     approval = approvals.active_approval(inbound, revision)
     existing = OutboundReservation.objects.filter(inbound=inbound).first()
     try:
@@ -204,6 +217,8 @@ def dispatch_now(request, inbound_id):
             )
     except dispatch.DispatchError as error:
         return JsonResponse({"error": error.code, "detail": str(error)}, status=409)
+    reservation.reply_all = reply_all
+    reservation.save(update_fields=["reply_all", "updated_at"])
     try:
         reservation = dispatch.submit(reservation)
     except dispatch.NotDispatchable as error:

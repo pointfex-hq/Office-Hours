@@ -1,8 +1,9 @@
 """AI drafting engine tests: 3-option contract, substitution and autopilot."""
+import json
 import os
 from unittest.mock import patch
 
-from django.test import TestCase
+from django.test import Client, TestCase
 
 from ai.adapters import DeterministicAdapter, get_adapter, normalize_contract, substitute
 from ai.drafting import generate_bundle, on_inbound, resume_pending, select_option, try_autopilot
@@ -114,6 +115,63 @@ class DraftBundleTests(TestCase):
         select_option(self.inbound, "accept", variables={"name": "Ada"}, actor=self.owner)
         _bundle, draft = select_option(self.inbound, "reject", variables={}, actor=self.owner)
         self.assertEqual(draft.revision, 2)
+
+
+class RephraseApiTests(TestCase):
+    def setUp(self):
+        from accounts.models import Profile
+
+        self.owner = make_owner("rephrase-owner")
+        Profile.objects.update_or_create(user=self.owner, defaults={"approved": True})
+        self.account = make_account(self.owner)
+        self.inbound = make_inbound(self.account)
+        self.client = Client()
+        self.client.force_login(self.owner)
+
+    def test_rephrase_returns_tone_length_and_word_count_without_sending(self):
+        with patch("ai.views.rephrase_draft", return_value="A newly phrased reply for review.") as rewrite:
+            response = self.client.post(
+                f"/api/inbox/{self.inbound.pk}/rephrase",
+                data=json.dumps({
+                    "current_draft": "Current reply text.",
+                    "tone": "friendly",
+                    "length": "short",
+                }),
+                content_type="application/json",
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["tone"], "friendly")
+        self.assertEqual(response.json()["length"], "short")
+        self.assertEqual(response.json()["word_count"], 6)
+        self.assertEqual(response.json()["target_min_words"], 25)
+        rewrite.assert_called_once()
+        self.assertFalse(OutboundReservation.objects.filter(inbound=self.inbound).exists())
+
+    def test_rephrase_rejects_unknown_tone_and_unapproved_owner(self):
+        invalid = self.client.post(
+            f"/api/inbox/{self.inbound.pk}/rephrase",
+            data=json.dumps({
+                "current_draft": "Current reply.",
+                "tone": "unlisted",
+                "length": "short",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        from accounts.models import Profile
+
+        Profile.objects.filter(user=self.owner).update(approved=False)
+        denied = self.client.post(
+            f"/api/inbox/{self.inbound.pk}/rephrase",
+            data=json.dumps({
+                "current_draft": "Current reply.",
+                "tone": "friendly",
+                "length": "short",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(denied.status_code, 403)
 
 
 class AutopilotTests(TestCase):

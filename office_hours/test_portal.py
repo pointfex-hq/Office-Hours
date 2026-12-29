@@ -131,6 +131,41 @@ class PortalPageTests(TestCase):
         self.assertEqual(denied.status_code, 400)
         self.assertIn("client_secret", denied.json()["detail"])
 
+    def test_gmail_poll_interval_is_owner_configurable_and_validated(self):
+        created = post(self.auth, "/api/connections/create", {
+            "channel": "gmail",
+            "account_id": "polling@example.edu",
+            "credentials": {},
+        }).json()["connection"]
+        self.assertEqual(created["poll_interval_seconds"], 15)
+
+        updated = post(
+            self.auth,
+            f"/api/connections/{created['id']}/poll-interval",
+            {"poll_interval_seconds": 60},
+        )
+        self.assertEqual(updated.status_code, 200)
+        self.assertEqual(updated.json()["connection"]["poll_interval_seconds"], 60)
+
+        invalid = post(
+            self.auth,
+            f"/api/connections/{created['id']}/poll-interval",
+            {"poll_interval_seconds": 10},
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+        whatsapp = post(self.auth, "/api/connections/create", {
+            "channel": "whatsapp",
+            "account_id": "polling-wa",
+            "credentials": {},
+        }).json()["connection"]
+        unsupported = post(
+            self.auth,
+            f"/api/connections/{whatsapp['id']}/poll-interval",
+            {"poll_interval_seconds": 60},
+        )
+        self.assertEqual(unsupported.status_code, 400)
+
     def test_whatsapp_connection_test_checks_saved_account_token(self):
         from unittest.mock import patch
 

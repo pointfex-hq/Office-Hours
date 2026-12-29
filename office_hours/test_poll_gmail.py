@@ -3,6 +3,7 @@ import json
 from unittest.mock import patch
 
 from django.test import TestCase
+from django.utils import timezone
 
 from messaging.crypto import encrypt_text
 from messaging.tests.factories import make_account, make_owner
@@ -47,6 +48,7 @@ class GmailPollingTests(TestCase):
 
         self.assertEqual(result, {"scanned": 40, "ingested": 40, "errors": []})
         self.assertEqual(self.account.sync_marker, "history-900")
+        self.assertIsNotNone(self.account.last_polled_at)
         self.assertEqual(list_ids.call_args.args, ("access-token", 40))
         self.assertEqual(on_inbound.call_count, 40)
 
@@ -79,6 +81,19 @@ class GmailPollingTests(TestCase):
         self.assertEqual(history.call_args.args, ("access-token", "history-900"))
         self.assertEqual(self.account.sync_marker, "history-902")
         self.assertEqual(on_inbound.call_count, 1)
+
+    def test_account_poll_interval_controls_due_checks(self):
+        now = timezone.now()
+        self.account.poll_interval_seconds = 60
+        self.account.last_polled_at = now - timezone.timedelta(seconds=45)
+        self.assertFalse(poll_gmail.poll_due(self.account, now=now))
+        self.assertTrue(
+            poll_gmail.poll_due(
+                self.account, now=now + timezone.timedelta(seconds=16)
+            )
+        )
+        self.assertEqual(poll_gmail.worker_sleep_interval([self.account], 120), 60)
+        self.assertEqual(poll_gmail.worker_sleep_interval([self.account], 30), 30)
 
     @patch("office_hours.management.commands.poll_gmail.gmail_get")
     def test_history_pagination_deduplicates_messages(self, gmail_get):

@@ -39,7 +39,11 @@ provides:
   profile-specific automation script (webhook URL, events, dispatch profile).
 - **Gmail polling** — fetches the latest 40 inbox messages for each newly
   connected mailbox, then uses Gmail History IDs for incremental updates every
-  15 seconds by default. New accounts are picked up on the next poll.
+  15 seconds by default. Owners can set each Gmail connection to 15, 30, 60,
+  120 or 300 seconds; new accounts are picked up on the next poll.
+- **Review controls** — Gmail Reply all is opt-in per reviewed send. In the
+  review inbox, instructors can rephrase a draft in a selected tone and target
+  length; generated text remains a draft until the instructor approves it.
 
 Vite builds the React frontend into Django's static directory; WhiteNoise
 serves it from the same image. Node is needed for the build stage only; there
@@ -110,7 +114,7 @@ are recorded here.
 | ADMIN_2_EMAIL | Second optional boot-provisioned administrator | Backend | Internal | Optional |
 | ADMIN_2_PASSWORD | Second administrator password, only used with AUTO_MIGRATE | Backend | Secret | Optional |
 | AUTO_POLL | Start a worker that syncs all connected owners' Gmail accounts; keep one app replica | Backend | Public | Yes for automatic Gmail sync |
-| POLL_INTERVAL | Seconds between Gmail History API checks (default 15) | Backend | Public | Optional |
+| POLL_INTERVAL | Maximum worker sleep interval in seconds; worker wakes at least as often as the shortest Gmail connection schedule (default 15) | Backend | Public | Optional |
 | OFFICE_HOURS_DEMO_DISPATCH_URL | Loopback HTTP stub for fictional portal dispatch | Backend | Internal | Optional, local demo only |
 | N8N_DISPATCH_URL | n8n dispatch workflow endpoint for replies | Backend | Public | Optional at startup, required for live sends |
 | N8N_DISPATCH_TOKEN | Bearer token authenticating Django to n8n | Backend | Secret | Optional at startup, required for live sends |
@@ -155,8 +159,10 @@ hosted provider is Supabase Postgres, connected by Django through the existing
 string (not a Supabase API key); no Supabase client or browser credentials are
 needed. Provisioning and free-tier/cost approval remain with DevOps and the PM.
 Schema lives in Django migrations: Django's bundled apps plus
-`messaging.0001_initial` (connections, contacts, conversations, inbound
-messages, draft revisions, review actions, reservations and audit events).
+`messaging.0001_initial` through `messaging.0004_connection_polling_and_reply_all`
+(connections, per-connection Gmail poll schedules, contacts, conversations,
+inbound messages, draft revisions, review actions, reservations, Reply all
+preference and audit events).
 
 **Migration command:** `python manage.py migrate --noinput`
 
@@ -243,10 +249,11 @@ Steps:
 4. Set `ALLOWED_HOSTS=office.pointfex.com`,
    `CSRF_TRUSTED_ORIGINS=https://office.pointfex.com`, and
    `PUBLIC_BASE_URL=https://office.pointfex.com`.
-5. Bind `office.pointfex.com` in Dokploy (HTTPS certificate is issued
-   automatically) and confirm `https://office.pointfex.com/health` returns 200.
-   Set `AUTO_POLL=true` and `POLL_INTERVAL=15`; keep one application replica
-   while this in-container poller is enabled.
+5. Bind the approved production hostname in Dokploy and confirm its `/health`
+    endpoint returns 200. Set `AUTO_POLL=true` and `POLL_INTERVAL=15` (worker
+    sweep cadence); owners can choose a Gmail connection interval from 15
+    seconds to 5 minutes in the portal. Keep one application replica while
+    this in-container poller is enabled.
 6. Run the migration step from section 5 **before** serving traffic:
    `python manage.py migrate --noinput` in a one-off container or terminal
    against the production database. The image does not migrate automatically.
@@ -277,7 +284,7 @@ production data.
 | Service | Purpose | Status |
 | --- | --- | --- |
 | PostgreSQL (Supabase requested) | Durable state, evidence and reservations | Local Compose baseline ready; hosted provisioning and project/cost approval with DevOps |
-| n8n Community (persistent) | Gmail polling, WhatsApp webhooks, dispatch workflows | Endpoint contract in `docs/architecture/api-contracts.md`; set `N8N_DISPATCH_URL` and `N8N_DISPATCH_TOKEN` when provisioned |
+| n8n Community (persistent) | Optional dispatch workflows | Endpoint contract in `docs/architecture/api-contracts.md`; set `N8N_DISPATCH_URL` and `N8N_DISPATCH_TOKEN` when provisioned. Dispatch payloads include the approved Gmail Reply all flag and preserved To/Cc recipients. |
 | Gmail API and OAuth | Threaded one-to-one replies | Integration owner: Alvi, then Shahariar after Day 2 |
 | WhatsApp Business Cloud | One-to-one chat replies within the service window | Integration owner: Alvi |
 | Groq (proposed `openai/gpt-oss-20b`) | Drafting behind a Python adapter | Hafizur; confirm availability, data terms and quota |
@@ -312,6 +319,16 @@ message content.
   `outside_service_window`, `new_inbound`, `manual_response`,
   `evidence_superseded`, `stale_approval`, `policy_changed` and allowlist
   reasons. Re-review the draft to rebind the reservation.
+- **Gmail replies omit other recipients** — Reply all is opt-in in Review
+  mode. If `N8N_DISPATCH_URL` is configured, update that workflow to honor the
+  `reply_all` and `reply_all_recipients` fields in the dispatch payload.
+- **Gmail arrives later than the selected interval** — confirm `AUTO_POLL`
+  is enabled and the connection is tested/connected. `POLL_INTERVAL` is the
+  worker's maximum sleep interval; it wakes faster when a connection has a
+  shorter schedule. The in-container worker requires one app replica.
+- **Rephrase is unavailable** — confirm the configured AI provider/key is
+  available in the backend runtime. Rephrase failures leave the existing
+  review draft unchanged; never put AI provider keys in browser variables.
 - **Dispatch stuck on `unknown`** — do not retry. Run the reconciliation
   procedure in the runbook below.
 - **Missing CI checks** — verify the workflow is under the repository root and
