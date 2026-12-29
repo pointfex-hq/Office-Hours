@@ -296,6 +296,10 @@ button { cursor: pointer; }
 .connection-script { overflow: auto; max-height: 220px; padding: 12px; border-radius: 8px; background: #f4f6fa; color: #59657a; font-size: 9px; }
 .connection-safety { display: flex; gap: 7px; margin: 0; color: #858fa0; font-size: 9px; line-height: 1.55; }
 .connection-safety svg { flex: none; color: #6075d1; }
+.connection-edit-banner { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #dbe4ff; border-radius: 8px; background: #f4f7ff; color: #43526e; }
+.connection-edit-banner > div { display: grid; gap: 3px; min-width: 0; }
+.connection-edit-banner strong { overflow-wrap: anywhere; color: #334158; font-size: 11px; }
+.connection-edit-banner span { color: #5e6e88; font-size: 10px; line-height: 1.5; }
 .add-connection-card [data-slot="card-title"] { display: flex; align-items: center; gap: 7px; }
 .package-card-content { display: grid; gap: 14px; }
 .package-card-content > div { display: grid; gap: 3px; }

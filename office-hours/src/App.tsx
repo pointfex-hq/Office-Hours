@@ -290,18 +290,36 @@ function ConnectionsPage() {
   const [credentials, setCredentials] = useState<Row>({})
   const [script, setScript] = useState<Row | null>(null)
   const [saving, setSaving] = useState(false)
+  const [editingId, setEditingId] = useState<number | null>(null)
   const load = useCallback(() => api("/api/connections").then(r => setConnections(r.connections || [])).catch(e => toast.error(e.message)), [])
   useEffect(() => { void load() }, [load])
   async function connect() {
     setSaving(true)
     try {
       const result = await api("/api/connections/create", { channel, account_id: account, credentials })
-      toast.success("Credentials saved securely")
+      toast.success(editingId ? "Connection credentials updated securely" : "Credentials saved securely")
       setScript(result.automation_script || null)
       setCredentials({})
+      setEditingId(null)
       await load()
     }
     catch (e) { toast.error((e as Error).message) } finally { setSaving(false) }
+  }
+  function startUpdate(connection: Row) {
+    setEditingId(connection.id)
+    setChannel(connection.channel)
+    setAccount(connection.account_id)
+    setCredentials({})
+    setScript(null)
+    requestAnimationFrame(() => {
+      document.getElementById("connection-form")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    })
+  }
+  function cancelUpdate() {
+    setEditingId(null)
+    setCredentials({})
+    setScript(null)
+    setAccount("")
   }
   async function testConnection(id: number) {
     try { const result = await api(`/api/connections/${id}/test`, {}); toast.success(result.detail || "Credentials checked"); await load() }
@@ -310,7 +328,7 @@ function ConnectionsPage() {
   const fields = channel === "gmail"
     ? [["client_id", "OAuth client ID", "text"], ["client_secret", "OAuth client secret", "password"], ["refresh_token", "Refresh token", "password"]]
     : [["access_token", "Permanent access token", "password"], ["verify_token", "Webhook verify token", "password"], ["app_secret", "Meta app secret", "password"]]
-  return <div className="content-stack"><PageTitle eyebrow="BRING YOUR CHANNELS TOGETHER" title="Connections" description="Connect Gmail or WhatsApp, then test credentials before enabling replies." /><div className="connections-grid">{connections.map(c => <Card key={c.id}><CardHeader><div className="connection-card-head"><span className={`channel-icon ${c.channel}`}>{c.channel === "gmail" ? <Mail size={18} /> : <MessageCircle size={18} />}</span><Badge variant={stateTone(c.connection_status)}>{c.connection_status}</Badge></div><CardTitle>{c.channel === "gmail" ? "Gmail" : "WhatsApp Business"}</CardTitle><CardDescription>{c.account_id}</CardDescription></CardHeader><CardContent className="connection-card-foot"><span>Reply mode <strong>{c.mode === "auto_send" ? "Autopilot" : "Review"}</strong></span><Button size="sm" variant="outline" onClick={() => void testConnection(c.id)}>Test connection</Button></CardContent></Card>)}<Card className="add-connection-card"><CardHeader><CardTitle><Plus size={18} /> {connections.length ? "Add or update connection" : "Connect your first channel"}</CardTitle><CardDescription>Credentials are encrypted at rest and never shown again. Use authorized sandbox credentials during setup.</CardDescription></CardHeader><CardContent className="form-stack"><div className="form-field"><Label htmlFor="channel">Channel</Label><select id="channel" className="ui-select" value={channel} onChange={e => { setChannel(e.target.value); setCredentials({}) }}><option value="gmail">Gmail</option><option value="whatsapp">WhatsApp Business</option></select></div><div className="form-field"><Label htmlFor="account-ref">{channel === "gmail" ? "Authorized email address" : "Phone Number ID"}</Label><Input id="account-ref" value={account} onChange={e => setAccount(e.target.value)} placeholder={channel === "gmail" ? "instructor@example.edu" : "Meta Phone Number ID"} /></div>{fields.map(([key, label, type]) => <div className="form-field" key={key}><Label htmlFor={key}>{label}</Label><Input id={key} type={type} autoComplete="new-password" value={credentials[key] || ""} onChange={e => setCredentials({ ...credentials, [key]: e.target.value })} /></div>)}<Button disabled={!account.trim() || saving || fields.some(([key]) => !credentials[key])} onClick={() => void connect()}>{saving ? "Encrypting and saving…" : "Save credentials"} <ArrowRight size={15} /></Button>{script && <pre className="connection-script">{JSON.stringify(script, null, 2)}</pre>}<p className="connection-safety"><ShieldCheck size={14} /> Provider credentials are encrypted at rest. Delivery stays in DRY_RUN until DevOps enables live sending.</p></CardContent></Card></div></div>
+  return <div className="content-stack"><PageTitle eyebrow="BRING YOUR CHANNELS TOGETHER" title="Connections" description="Connect Gmail or WhatsApp, then test credentials before enabling replies." /><div className="connections-grid">{connections.map(c => <Card key={c.id}><CardHeader><div className="connection-card-head"><span className={`channel-icon ${c.channel}`}>{c.channel === "gmail" ? <Mail size={18} /> : <MessageCircle size={18} />}</span><Badge variant={stateTone(c.connection_status)}>{c.connection_status}</Badge></div><CardTitle>{c.channel === "gmail" ? "Gmail" : "WhatsApp Business"}</CardTitle><CardDescription>{c.account_id}</CardDescription></CardHeader><CardContent className="connection-card-foot"><span>Reply mode <strong>{c.mode === "auto_send" ? "Autopilot" : "Review"}</strong></span><div className="flex flex-wrap items-center justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => startUpdate(c)}>Update credentials</Button><Button size="sm" variant="outline" onClick={() => void testConnection(c.id)}>Test connection</Button></div></CardContent></Card>)}<Card className="add-connection-card" id="connection-form"><CardHeader><CardTitle><Plus size={18} /> {editingId !== null ? `Update ${channel === "gmail" ? "Gmail" : "WhatsApp"} credentials` : connections.length ? "Add or update connection" : "Connect your first channel"}</CardTitle><CardDescription>{editingId !== null ? "Enter replacement credentials for this connection. Existing secrets are never shown; saving replaces them and resets the connection to pending until you test it." : "Credentials are encrypted at rest and never shown again. Use authorized sandbox credentials during setup."}</CardDescription></CardHeader><CardContent className="form-stack">{editingId !== null && <div className="connection-edit-banner"><div><strong>Updating {channel === "gmail" ? "Gmail" : "WhatsApp"} · {account}</strong><span>All credential fields are required. Your stored values cannot be displayed.</span></div><Button type="button" size="sm" variant="ghost" onClick={cancelUpdate}>Cancel</Button></div>}<div className="form-field"><Label htmlFor="channel">Channel</Label><select id="channel" className="ui-select" value={channel} disabled={editingId !== null} onChange={e => { setChannel(e.target.value); setCredentials({}) }}><option value="gmail">Gmail</option><option value="whatsapp">WhatsApp Business</option></select></div><div className="form-field"><Label htmlFor="account-ref">{channel === "gmail" ? "Authorized email address" : "Phone Number ID"}</Label><Input id="account-ref" value={account} disabled={editingId !== null} onChange={e => setAccount(e.target.value)} placeholder={channel === "gmail" ? "instructor@example.edu" : "Meta Phone Number ID"} /></div>{fields.map(([key, label, type]) => <div className="form-field" key={key}><Label htmlFor={key}>{label}</Label><Input id={key} type={type} autoComplete="new-password" value={credentials[key] || ""} onChange={e => setCredentials({ ...credentials, [key]: e.target.value })} /></div>)}<Button disabled={!account.trim() || saving || fields.some(([key]) => !credentials[key])} onClick={() => void connect()}>{saving ? "Encrypting and saving…" : editingId !== null ? "Update credentials" : "Save credentials"} <ArrowRight size={15} /></Button>{script && <pre className="connection-script">{JSON.stringify(script, null, 2)}</pre>}<p className="connection-safety"><ShieldCheck size={14} /> Provider credentials are encrypted at rest. Delivery stays in DRY_RUN until DevOps enables live sending.</p></CardContent></Card></div></div>
 }
 
 function AuthPage({ register = false }: { register?: boolean }) {
