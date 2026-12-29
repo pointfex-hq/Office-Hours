@@ -5,7 +5,12 @@ import "./index.css"
 import App from "./App.tsx"
 import { ThemeProvider } from "@/components/theme-provider.tsx"
 
-createRoot(document.getElementById("root")!).render(
+const mountNode = document.getElementById("app-root")
+if (!mountNode) {
+  throw new Error('Office Hours root element "#app-root" was not found.')
+}
+
+createRoot(mountNode).render(
   <StrictMode>
     <ThemeProvider>
       <App />
