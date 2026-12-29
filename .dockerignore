@@ -26,5 +26,16 @@
 !scripts/
 !scripts/**/*.py
 !scripts/*.py
+!office-hours/
+office-hours/node_modules/
+office-hours/.git/
+!office-hours/package.json
+!office-hours/package-lock.json
+!office-hours/index.html
+!office-hours/vite.config.ts
+!office-hours/tsconfig*.json
+!office-hours/components.json
+!office-hours/src/
+!office-hours/src/**
 **/.env*
 **/__pycache__/

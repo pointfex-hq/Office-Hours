@@ -11,10 +11,12 @@ Implements WBS B5, B6, E6 and E10:
 from datetime import datetime, timezone as dt_timezone
 import hashlib
 import hmac
+import json
 import os
 
 from django.db import transaction
 
+from messaging.crypto import CryptoError, decrypt_text
 from messaging.models import AuditEvent, Channel, OutboundReservation
 from messaging.services import intake
 
@@ -47,6 +49,20 @@ _STATUS_TO_DELIVERY = {
     "read": OutboundReservation.Delivery.DELIVERED,
     "failed": OutboundReservation.Delivery.FAILED,
 }
+
+
+def account_webhook_secrets(account):
+    """Return this channel account's webhook secrets, with legacy env fallback."""
+    try:
+        credentials = json.loads(decrypt_text(account.credentials_ciphertext) or "{}")
+    except (CryptoError, ValueError):
+        credentials = {}
+    if not isinstance(credentials, dict):
+        credentials = {}
+    return {
+        "verify_token": credentials.get("verify_token") or os.getenv("WHATSAPP_VERIFY_TOKEN", ""),
+        "app_secret": credentials.get("app_secret") or os.getenv("WHATSAPP_APP_SECRET", ""),
+    }
 
 
 def verify_webhook_challenge(query_params, *, verify_token=None):

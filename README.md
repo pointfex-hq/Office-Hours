@@ -26,19 +26,24 @@ Use fictional examples for parallel design. Keep all live credentials, contact l
 
 Team Argon's one-instructor pilot supports reviewed and autopilot replies through Gmail and WhatsApp Business. Full-stack integration v2 delivers the complete application in one Django service (5.2 LTS on Python 3.12, Gunicorn, WhiteNoise, PostgreSQL 16):
 
-- **Portal frontend** — landing, JWT-backed authentication, package selection, a guided credential onboarding wizard with auto-generated automation scripts, an owner dashboard with per-channel mode and pause controls, a 3-option AI review queue with editable variables and live preview, and AI behavior settings.
+- **Portal frontend** — React 19 and shadcn/ui components, built with Vite and served from the Django image; landing, JWT-backed authentication, package selection, connection onboarding, an owner dashboard with per-channel mode and pause controls, a 3-option AI review queue, and AI behavior settings.
 - **Messaging platform** — WhatsApp and Gmail webhooks with signature verification, authenticated intake with once-only persistence, per-channel delegation, revision-bound approvals, one durable reservation per message and a pre-dispatch recheck with recovery.
+- **Per-owner connections** — each signed-in account saves and tests its own Gmail or WhatsApp credentials; Gmail bootstraps 40 recent inbox messages and checks Gmail History for new mail every 15 seconds by default.
 - **AI drafting engine** — structured accept/reject/neutral options with extracted variables and reasoning, from OpenAI, Gemini, Groq or OpenRouter, with a deterministic fallback so local runs and tests never need API keys.
-- **Deployment** — Dokploy-ready Docker image, operations runbook and release checklist in [DEPLOY.md](DEPLOY.md).
+- **Deployment** — Dokploy-ready Docker image, operations runbook and release checklist in [DEPLOY.md](DEPLOY.md). Supabase Postgres is the requested hosted PostgreSQL provider; DevOps project provisioning and cost approval remain pending.
 
 ## Fresh clone
 
-Use Docker with Compose v2 and PowerShell 7. Run these commands from the application root containing this README. Docker supplies Python and pip. Allow local image downloads only within the project's zero-spend budget.
+Use Docker with Compose v2, Node.js 24/npm and PowerShell 7. Run these commands from the application root containing this README. Docker supplies Python and pip and builds the frontend in a Node stage. Allow local image downloads only within the project's zero-spend budget.
 
 1. On a new checkout, copy the template once with `Copy-Item .env.example .env`. Keep any existing local configuration. In your private local copy, replace the signing-key and database-password placeholders with separate local-only random values. Use a URL-safe database password and match it in both database fields. The container connects to the service named `postgres`.
 2. For a new checkout, create a database-only runtime file from those local settings. Keep both files private. If a database-only file already exists, check it for consistency before proceeding.
 
 ```powershell
+Push-Location office-hours
+npm ci
+npm run build
+Pop-Location
 Get-Content .env | Where-Object { $_ -match '^POSTGRES_' } | Set-Content .env.postgres -Encoding utf8NoBOM
 docker compose --profile postgres up -d --wait
 docker compose --profile postgres --profile fullstack build backend

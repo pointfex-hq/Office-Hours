@@ -5,74 +5,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>{% block title %}Office Hours{% endblock %} — Personal AI Work Clone</title>
-  <meta name="description" content="Personal AI Work Clone: reviewed and autopilot replies for WhatsApp Business and Gmail.">
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <meta name="description" content="A calm, review-first AI assistant for your course inbox.">
+  <title>{% block title %}Office Hours{% endblock %} — Office Hours</title>
+  <link rel="stylesheet" href="{% static 'build/assets/index.css' %}">
   <script>
     window.CSRF_TOKEN = "{{ csrf_token }}";
     window.APP_STATE = {
       authenticated: {{ user.is_authenticated|yesno:"true,false" }},
       approved: {{ user.is_authenticated|yesno:"true,false" }} && {% if user.is_authenticated %}{% if user.is_superuser or user.is_staff %}true{% else %}{{ user.profile.is_approved|yesno:"true,false" }}{% endif %}{% else %}false{% endif %},
-      user: {% if user.is_authenticated %}"{{ user.email|escapejs }}"{% else %}null{% endif %}
+      user: {% if user.is_authenticated %}"{{ user.email|escapejs }}"{% else %}null{% endif %},
+      role: {% if user.is_authenticated %}{% if user.is_superuser %}"admin"{% else %}"{{ user.profile.role|default:'owner'|escapejs }}"{% endif %}{% else %}null{% endif %}
     };
   </script>
-  <script defer src="{% static 'js/app.js' %}"></script>
 </head>
-<body data-page="{% block page_id %}base{% endblock %}">
-<a class="skip-link" href="#main">Skip to content</a>
-<header class="site-header">
-  <nav class="nav container" aria-label="Primary">
-    <a class="brand" href="{% url 'landing' %}">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-name">Office Hours</span>
-    </a>
-    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="nav-menu" data-nav-toggle>
-      <span class="sr-only">Menu</span>
-      <span class="nav-toggle-bar" aria-hidden="true"></span>
-    </button>
-    <div class="nav-menu" id="nav-menu">
-      {% if user.is_authenticated %}
-        <a class="nav-link" href="{% url 'dashboard' %}">Dashboard</a>
-        <a class="nav-link" href="{% url 'dashboard-inbox' %}">Review queue</a>
-        <a class="nav-link" href="{% url 'dashboard-history' %}">History</a>
-        <a class="nav-link" href="{% url 'onboarding' %}">Onboarding</a>
-        <a class="nav-link" href="{% url 'dashboard-settings' %}">Settings</a>
-        <button class="btn btn-ghost btn-small" type="button" data-logout>Sign out</button>
-      {% else %}
-        <a class="nav-link" href="{% url 'landing' %}#features">Features</a>
-        <a class="nav-link" href="{% url 'landing' %}#how-it-works">How it works</a>
-        <a class="nav-link" href="{% url 'landing' %}#pricing">Pricing</a>
-        <a class="btn btn-ghost btn-small" href="{% url 'login' %}">Login</a>
-        <a class="btn btn-primary btn-small" href="{% url 'register' %}">Get started</a>
-      {% endif %}
-    </div>
-  </nav>
-</header>
-<main id="main" class="{% block main_class %}{% endblock %}">
-  {% block content %}{% endblock %}
-</main>
-<footer class="site-footer">
-  <div class="container footer-grid">
-    <div>
-      <p class="footer-brand">Office Hours</p>
-      <p class="muted">Personal AI Work Clone for WhatsApp Business and Gmail. Built by Team Argon.</p>
-    </div>
-    <div>
-      <p class="footer-heading">Product</p>
-      <a class="footer-link" href="{% url 'landing' %}#features">Features</a>
-      <a class="footer-link" href="{% url 'landing' %}#pricing">Pricing</a>
-      <a class="footer-link" href="{% url 'login' %}">Login</a>
-    </div>
-    <div>
-      <p class="footer-heading">Operations</p>
-      <a class="footer-link" href="/health">Health</a>
-      <a class="footer-link" href="{% url 'dashboard-settings' %}">AI behavior</a>
-    </div>
-  </div>
-  <div class="container footer-meta">
-    <span>© 2026 Team Argon. Zero-spend pilot.</span>
-  </div>
-</footer>
-<div class="toast-region" data-toasts role="status" aria-live="polite"></div>
+<body>
+  <a class="skip-link" href="#app-root">Skip to content</a>
+  <div id="app-root"></div>
+  <script type="module" src="{% static 'build/assets/app.js' %}"></script>
 </body>
 </html>

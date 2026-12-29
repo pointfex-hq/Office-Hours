@@ -90,12 +90,17 @@ def approve(inbound, revision, *, actor):
 
 
 def _cancel_pending(inbound, actor, action_name):
-    cancelled = OutboundReservation.objects.filter(inbound=inbound).exclude(
+    # Never erase an in-flight or uncertain provider outcome. A queued row
+    # with submission_attempts > 0 may already have reached the provider, and
+    # UNKNOWN must remain reconcilable rather than becoming a false cancel.
+    cancelled = OutboundReservation.objects.filter(
+        inbound=inbound,
+        submission_attempts=0,
         delivery__in=[
-            OutboundReservation.Delivery.ACCEPTED,
-            OutboundReservation.Delivery.DELIVERED,
+            OutboundReservation.Delivery.NOT_SENT,
+            OutboundReservation.Delivery.QUEUED,
             OutboundReservation.Delivery.FAILED,
-        ]
+        ],
     ).update(delivery=OutboundReservation.Delivery.CANCELLED, hold_reason=action_name)
     AuditEvent.objects.create(
         inbound=inbound,

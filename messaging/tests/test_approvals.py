@@ -103,6 +103,22 @@ class ApprovalTests(TestCase):
         reservation.refresh_from_db()
         self.assertEqual(reservation.delivery, OutboundReservation.Delivery.CANCELLED)
 
+    def test_dismissal_preserves_unknown_outcome_for_reconciliation(self):
+        make_draft(self.inbound)
+        reservation = dispatch.reserve(
+            self.inbound, revision=1, path="manual", actor=self.owner
+        )
+        reservation.delivery = OutboundReservation.Delivery.UNKNOWN
+        reservation.submission_attempts = 1
+        reservation.save(update_fields=["delivery", "submission_attempts"])
+
+        cancelled = approvals.dismiss(self.inbound, actor=self.owner)
+
+        self.assertEqual(cancelled, 0)
+        reservation.refresh_from_db()
+        self.assertEqual(reservation.delivery, OutboundReservation.Delivery.UNKNOWN)
+        self.assertEqual(reservation.submission_attempts, 1)
+
     def test_draft_revisions_are_immutable_and_ordered(self):
         first = make_draft(self.inbound)
         second = make_draft(self.inbound, body="Second revision.")

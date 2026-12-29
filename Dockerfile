@@ -1,3 +1,10 @@
+FROM node:24-alpine AS frontend-build
+WORKDIR /srv/portal/office-hours
+COPY office-hours/package.json office-hours/package-lock.json ./
+RUN npm ci
+COPY office-hours/ ./
+RUN npm run build
+
 FROM python:3.12-slim AS build
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv/portal
@@ -16,6 +23,7 @@ COPY accounts ./accounts
 COPY packages ./packages
 COPY ai ./ai
 COPY scripts ./scripts
+COPY --from=frontend-build /srv/portal/office_hours/static/build ./office_hours/static/build
 COPY docker-entrypoint.sh ./
 RUN DJANGO_SECRET_KEY=build-only-not-a-secret ALLOWED_HOSTS=build.invalid \
     DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build \

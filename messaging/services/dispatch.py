@@ -184,6 +184,10 @@ def precheck(reservation):
         if approval is None:
             return "stale_approval"
     else:
+        from accounts.models import SystemSettings
+
+        if not SystemSettings.get().autopilot_master_enabled:
+            return "master_disabled"
         if account.mode != ChannelAccount.Mode.AUTO_SEND:
             return "review_mode"
         if reservation.policy_version != account.policy_version:

@@ -28,8 +28,8 @@ VERIFY_TOKEN = "test-verify-token"
 GMAIL_SECRET = "test-gmail-secret"
 
 
-def sign(body: bytes) -> str:
-    digest = hmac.new(APP_SECRET.encode("utf-8"), body, hashlib.sha256).hexdigest()
+def sign(body: bytes, secret: str = APP_SECRET) -> str:
+    digest = hmac.new(secret.encode("utf-8"), body, hashlib.sha256).hexdigest()
     return "sha256=" + digest
 
 
@@ -125,6 +125,37 @@ class WhatsAppWebhookTests(TestCase):
             )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content.decode("utf-8"), "challenge-123")
+
+    def test_account_webhook_uses_that_accounts_saved_secrets(self):
+        from messaging.crypto import encrypt_text
+
+        self.account.credentials_ciphertext = encrypt_text(json.dumps({
+            "access_token": "account-access",
+            "app_secret": "account-specific-app-secret",
+            "verify_token": "account-specific-verify-token",
+        }))
+        self.account.connection_status = "connected"
+        self.account.save(
+            update_fields=["credentials_ciphertext", "connection_status", "updated_at"]
+        )
+        account_url = f"/api/webhooks/whatsapp/{self.account.account_ref}"
+        with patch.dict(os.environ, self.env):
+            challenge = self.client.get(account_url, {
+                "hub.mode": "subscribe",
+                "hub.verify_token": "account-specific-verify-token",
+                "hub.challenge": "account-challenge",
+            })
+            body = json.dumps(whatsapp_message_payload(self.account.account_ref)).encode("utf-8")
+            signature = sign(body, secret="account-specific-app-secret")
+            response = self.client.post(
+                account_url,
+                data=body,
+                content_type="application/json",
+                HTTP_X_HUB_SIGNATURE_256=signature,
+            )
+        self.assertEqual(challenge.status_code, 200)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(InboundMessage.objects.filter(account=self.account).count(), 1)
 
     def test_invalid_signature_is_rejected_with_403(self):
         response = self.post_signed(whatsapp_message_payload("demo-chat"), signature="sha256=" + "0" * 64)

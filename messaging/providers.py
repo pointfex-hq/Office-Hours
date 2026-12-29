@@ -58,6 +58,39 @@ def _http_post(url, *, payload, headers, timeout=15, encoding="json"):
         raise TransportError("provider unreachable") from None
 
 
+def _http_get(url, *, headers, timeout=15):
+    request = urllib.request.Request(url, method="GET", headers=headers)
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.status, response.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode("utf-8", errors="replace")
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise TransportError("provider unreachable") from None
+
+
+def test_connection(account):
+    """Verify saved credentials with the provider without sending a message."""
+    credentials = _credentials(account)
+    if account.channel == "whatsapp":
+        access_token = credentials.get("access_token", "")
+        if not access_token:
+            raise TransportError("WhatsApp access token is not configured")
+        account_ref = urllib.parse.quote(str(account.account_ref), safe="")
+        status, _body = _http_get(
+            f"{GRAPH_BASE}/{account_ref}?fields=id",
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
+        if not 200 <= status < 300:
+            raise TransportError(f"whatsapp credential check returned {status}")
+        return
+
+    adapter = GmailApiAdapter(account)
+    access_token = adapter._access_token()
+    if not access_token:
+        raise TransportError("Gmail token exchange returned no token")
+
+
 class WhatsAppGraphAdapter:
     """Submit replies through the Meta WhatsApp Business Cloud API."""
 

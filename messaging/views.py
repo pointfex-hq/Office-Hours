@@ -70,9 +70,24 @@ def intake_inbound(request):
 @require_http_methods(["GET", "POST"])
 def whatsapp_webhook(request, account_ref):
     """Meta WhatsApp Cloud webhook endpoint (B5, B6, E10)."""
+    account = ChannelAccount.objects.filter(
+        channel=Channel.WHATSAPP, account_ref=account_ref
+    ).first()
+    if (
+        account is None
+        or not account.connected
+        or account.connection_status != "connected"
+    ):
+        return JsonResponse(
+            {"error": "account_unavailable", "detail": "WhatsApp account is unavailable"},
+            status=409,
+        )
+    webhook_secrets = whatsapp.account_webhook_secrets(account)
     if request.method == "GET":
         try:
-            challenge = whatsapp.verify_webhook_challenge(request.GET)
+            challenge = whatsapp.verify_webhook_challenge(
+                request.GET, verify_token=webhook_secrets["verify_token"]
+            )
         except whatsapp.WebhookAuthError as error:
             return JsonResponse(
                 {"error": error.code, "detail": error.detail}, status=error.status
@@ -82,19 +97,12 @@ def whatsapp_webhook(request, account_ref):
     raw_body = request.body or b""
     signature = request.META.get("HTTP_X_HUB_SIGNATURE_256", "")
     try:
-        whatsapp.verify_webhook_signature(raw_body, signature)
+        whatsapp.verify_webhook_signature(
+            raw_body, signature, app_secret=webhook_secrets["app_secret"]
+        )
     except whatsapp.WebhookAuthError as error:
         return JsonResponse(
             {"error": error.code, "detail": error.detail}, status=error.status
-        )
-
-    account = ChannelAccount.objects.filter(
-        channel=Channel.WHATSAPP, account_ref=account_ref
-    ).first()
-    if account is None or not account.connected:
-        return JsonResponse(
-            {"error": "account_unavailable", "detail": "WhatsApp account is unavailable"},
-            status=409,
         )
 
     try:

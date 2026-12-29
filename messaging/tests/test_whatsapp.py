@@ -54,6 +54,8 @@ class WhatsAppWebhookTests(TestCase):
         self.owner = make_owner()
         publish_knowledge(self.owner, "v1")
         self.wa_account = make_account(self.owner, Channel.WHATSAPP, "demo-chat")
+        self.wa_account.connection_status = "connected"
+        self.wa_account.save(update_fields=["connection_status", "updated_at"])
         self.gmail_account = make_account(self.owner, Channel.GMAIL, "demo-mail")
         self.client = Client()
         self.url = reverse("messaging:whatsapp-webhook", kwargs={"account_ref": "demo-chat"})

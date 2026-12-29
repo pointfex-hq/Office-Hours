@@ -15,9 +15,10 @@ service charges. PM approval is required before incurring costs.
 
 ## 1. Project overview
 
-One Django service serves the entire application: the server-rendered portal
-frontend (landing, authentication, packages, onboarding wizard, dashboard,
-review queue, settings), the JSON APIs behind it, and the provider webhooks.
+One Django service serves the entire application: the React + shadcn/ui portal
+frontend (landing, authentication, packages, onboarding, dashboard, review
+queue, settings), the JSON APIs behind it, and provider webhooks. Django
+continues to own authentication, authorization, business logic and persistence.
 `GET /health` reports readiness with a PostgreSQL probe. The platform
 provides:
 
@@ -36,9 +37,13 @@ provides:
   reconciliation for uncertain outcomes.
 - **Onboarding compiler** — saves valid credentials encrypted and returns a
   profile-specific automation script (webhook URL, events, dispatch profile).
+- **Gmail polling** — fetches the latest 40 inbox messages for each newly
+  connected mailbox, then uses Gmail History IDs for incremental updates every
+  15 seconds by default. New accounts are picked up on the next poll.
 
-Django templates and WhiteNoise serve the frontend from the same image; there
-is no separate frontend deployment or Node build step. n8n owns the Gmail and
+Vite builds the React frontend into Django's static directory; WhiteNoise
+serves it from the same image. Node is needed for the build stage only; there
+is no separate frontend deployment. n8n owns the Gmail and
 WhatsApp workflows and their provider credentials when used; the provider
 adapters can also submit directly with `DRY_RUN=false`.
 
@@ -48,10 +53,13 @@ adapters can also submit directly with `DRY_RUN=false`.
 - The backend image uses Python 3.12 slim and pip; PostgreSQL uses the pinned
   16 Alpine image. `requirements.txt` pins Django 5.2 LTS, psycopg 3,
   dj-database-url 3, WhiteNoise 6 and Gunicorn 23.
+- The frontend uses Node.js 24, npm, React 19, Vite 8, Tailwind CSS 4 and
+  shadcn/ui components. `npm ci && npm run build` creates assets under
+  `office_hours/static/build`; Docker builds them in a Node stage.
 - Local instructions use PowerShell 7. Any POSIX shell works with the same
   commands.
-- Hosted target: one Render web service and a managed PostgreSQL (Neon Free
-  Tier planned) with SSL. A separately provisioned persistent n8n instance is
+- Hosted target: one Dokploy web service and a managed PostgreSQL (Supabase
+  Postgres requested, with SSL). A separately provisioned persistent n8n instance is
   required for live channel traffic.
 
 ## 3. Local setup
@@ -68,6 +76,10 @@ docker compose --profile postgres --profile fullstack build backend
 docker compose --profile postgres --profile fullstack run --rm backend python manage.py migrate --noinput
 docker compose --profile postgres --profile fullstack up -d --wait backend
 ```
+
+For frontend changes, run `npm ci`, `npm run build` and `npm run lint` from
+`office-hours`. The integrated Django image includes compiled assets
+automatically.
 
 The database-only profile supports native development through `localhost`
 and the published database port. A native process must receive its own
@@ -92,23 +104,31 @@ are recorded here.
 | DEBUG | Debug mode, disabled by default | Backend | Public | Optional |
 | CSRF_TRUSTED_ORIGINS | Additional trusted browser origins | Backend | Public | Optional |
 | PORT | Gunicorn binding and local HTTP probe | Backend | Public | Yes for server |
+| AUTO_MIGRATE | Apply migrations and optional admin-account bootstrap at container start | Backend | Public | Optional |
+| ADMIN_1_EMAIL | First optional boot-provisioned administrator | Backend | Internal | Optional |
+| ADMIN_1_PASSWORD | First administrator password, only used with AUTO_MIGRATE | Backend | Secret | Optional |
+| ADMIN_2_EMAIL | Second optional boot-provisioned administrator | Backend | Internal | Optional |
+| ADMIN_2_PASSWORD | Second administrator password, only used with AUTO_MIGRATE | Backend | Secret | Optional |
+| AUTO_POLL | Start a worker that syncs all connected owners' Gmail accounts; keep one app replica | Backend | Public | Yes for automatic Gmail sync |
+| POLL_INTERVAL | Seconds between Gmail History API checks (default 15) | Backend | Public | Optional |
 | OFFICE_HOURS_DEMO_DISPATCH_URL | Loopback HTTP stub for fictional portal dispatch | Backend | Internal | Optional, local demo only |
 | N8N_DISPATCH_URL | n8n dispatch workflow endpoint for replies | Backend | Public | Optional at startup, required for live sends |
 | N8N_DISPATCH_TOKEN | Bearer token authenticating Django to n8n | Backend | Secret | Optional at startup, required for live sends |
-| WHATSAPP_APP_SECRET | Meta app secret for X-Hub-Signature-256 webhook checks (B5) | Backend | Secret | Optional at startup, required for WhatsApp webhooks |
-| WHATSAPP_VERIFY_TOKEN | Meta webhook subscription challenge token (B5) | Backend | Secret | Optional at startup, required for WhatsApp webhooks |
+| WHATSAPP_APP_SECRET | Legacy shared fallback for root WhatsApp webhook; prefer each owner's per-connection secret | Backend | Secret | Optional |
+| WHATSAPP_VERIFY_TOKEN | Legacy shared fallback for root WhatsApp challenge; prefer each owner's per-connection token | Backend | Secret | Optional |
 | GMAIL_WEBHOOK_SECRET | Shared secret for the Gmail Pub/Sub push endpoint | Backend | Secret | Optional at startup, required for Gmail pushes |
 | JWT_SECRET | JWT access/refresh signing (falls back to DJANGO_SECRET_KEY) | Backend | Secret | Optional |
-| CREDENTIALS_ENCRYPTION_KEY | Fernet key encrypting provider secrets at rest | Backend | Secret | Yes in production |
+| CREDENTIALS_ENCRYPTION_KEY | Fernet key encrypting provider secrets at rest | Backend | Secret | Required in production |
+| REQUIRE_CREDENTIALS_ENCRYPTION_KEY | Fail startup when the explicit Fernet key is missing | Backend | Public | Set true in production |
 | DRY_RUN | Simulate outbound provider sends while true | Backend | Public | Optional (default true) |
 | PUBLIC_BASE_URL | Public origin used to compile webhook callback URLs | Backend | Public | Yes for onboarding |
-| CORS_ALLOWED_ORIGINS | Browser origins allowed to call the JSON APIs, comma-separated | Backend | Public | Optional |
 | AI_PROVIDER | Drafting provider: openai, gemini, groq or openrouter | Backend | Public | Optional |
 | AI_MODEL | Model ID override for the selected provider | Backend | Public | Optional |
 | OPENAI_API_KEY | OpenAI drafting key | Backend | Secret | Optional |
 | GEMINI_API_KEY | Gemini drafting key | Backend | Secret | Optional |
 | GROQ_API_KEY | Groq drafting key | Backend | Secret | Optional |
 | OPENROUTER_API_KEY | OpenRouter drafting key | Backend | Secret | Optional |
+| AI_API_KEY | Generic adapter fallback key when no provider-specific key is set | Backend | Secret | Optional |
 | POSTGRES_USER | Local database bootstrap role | Backend (local only) | Internal | Local only |
 | POSTGRES_DB | Local database name | Backend (local only) | Internal | Local only |
 | POSTGRES_PASSWORD | Local database bootstrap password | Backend (local only) | Secret | Local only |
@@ -121,15 +141,20 @@ names only (never values). Gunicorn requires `PORT` at startup. Without
 provider IDs and nothing leaves the machine. Unknown outcomes after a lost
 acknowledgment are frozen until reconciled, never retried blindly.
 
-Integration intake tokens are generated per channel account and stored only
-as one-way digests (`messaging.models.ChannelAccount.issue_integration_token`).
-They are shown once to the workflow owner and never placed in this repository.
+Each signed-in owner enters their own Gmail or WhatsApp credentials in the
+Connections page. Credentials are encrypted per channel account and never
+returned to the browser. Integration intake tokens are generated per channel
+account and stored only as one-way digests
+(`messaging.models.ChannelAccount.issue_integration_token`).
 
 ## 5. Database
 
-Local PostgreSQL data persists in the named volume `pg_data`. The planned
-deployment uses Neon PostgreSQL Free Tier with SSL required in the provider
-URL. Schema lives in Django migrations: Django's bundled apps plus
+Local PostgreSQL data persists in the named volume `pg_data`. The requested
+hosted provider is Supabase Postgres, connected by Django through the existing
+`DATABASE_URL` setting with SSL required. Use a Supabase PostgreSQL connection
+string (not a Supabase API key); no Supabase client or browser credentials are
+needed. Provisioning and free-tier/cost approval remain with DevOps and the PM.
+Schema lives in Django migrations: Django's bundled apps plus
 `messaging.0001_initial` (connections, contacts, conversations, inbound
 messages, draft revisions, review actions, reservations and audit events).
 
@@ -160,6 +185,11 @@ Use the local build from section 3. Run this sequence on an isolated test
 database:
 
 ```powershell
+Push-Location office-hours
+npm ci
+npm run build
+npm run lint
+Pop-Location
 docker compose --profile postgres --profile fullstack run --rm backend python manage.py check
 docker compose --profile postgres --profile fullstack run --rm backend python manage.py makemigrations --check --dry-run
 docker compose --profile postgres --profile fullstack run --rm backend python manage.py migrate --noinput
@@ -196,23 +226,27 @@ one origin.
 | Port | `$PORT` (default 8000), internal port 8000 |
 | Health check path | `/health` |
 | Environment | All variables from section 4, set in Dokploy (never in the image) |
-| Volumes | None required on the app; PostgreSQL keeps its named volume or managed storage |
+| Volumes | None required on the app; PostgreSQL keeps its managed storage |
 | Restart policy | `unless-stopped` |
 
 Steps:
 
 1. Create a Dokploy project and add an **App → Dockerfile** service for the
    repository. Set the branch to the tested `dev` commit or a release tag.
-2. Create the PostgreSQL 16 database (Dokploy database service or Neon) and
-   provision a dedicated role. Keep the connection string in Dokploy secrets.
-3. Enter every variable from section 4 in the service environment. Generate
-   `DJANGO_SECRET_KEY`, `JWT_SECRET`, `CREDENTIALS_ENCRYPTION_KEY`,
-   `GMAIL_WEBHOOK_SECRET`, `WHATSAPP_APP_SECRET` and
-   `WHATSAPP_VERIFY_TOKEN` with independent random values.
-4. Set `ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` to the public domain and
-   `PUBLIC_BASE_URL` to `https://<your-domain>`.
-5. Bind a domain in Dokploy (HTTPS certificate is issued automatically) and
-   confirm `https://<your-domain>/health` returns 200.
+2. Provision the approved Supabase PostgreSQL project and a dedicated database
+   role. Keep its connection string in Dokploy secrets. Do not enable
+   Supabase Auth or expose any database credential to the browser.
+3. Enter the server variables from section 4 in the service environment.
+   Generate `DJANGO_SECRET_KEY`, `JWT_SECRET`, and
+   `CREDENTIALS_ENCRYPTION_KEY` with independent random values. Owners enter
+   their individual Gmail and WhatsApp credentials after signing in.
+4. Set `ALLOWED_HOSTS=office.pointfex.com`,
+   `CSRF_TRUSTED_ORIGINS=https://office.pointfex.com`, and
+   `PUBLIC_BASE_URL=https://office.pointfex.com`.
+5. Bind `office.pointfex.com` in Dokploy (HTTPS certificate is issued
+   automatically) and confirm `https://office.pointfex.com/health` returns 200.
+   Set `AUTO_POLL=true` and `POLL_INTERVAL=15`; keep one application replica
+   while this in-container poller is enabled.
 6. Run the migration step from section 5 **before** serving traffic:
    `python manage.py migrate --noinput` in a one-off container or terminal
    against the production database. The image does not migrate automatically.
@@ -224,9 +258,9 @@ Steps:
 
 | Provider | Callback URL to register | Verification |
 | --- | --- | --- |
-| Meta WhatsApp Cloud | `https://<your-domain>/api/webhooks/whatsapp` (or per-account `/api/webhooks/whatsapp/<phone_number_id>`) | GET challenge with `WHATSAPP_VERIFY_TOKEN`; POST verified via `X-Hub-Signature-256` |
-| Gmail Pub/Sub push | `https://<your-domain>/api/webhooks/gmail` | Shared secret header `X-Webhook-Secret` matched against `GMAIL_WEBHOOK_SECRET` |
-| Gmail polled/synced mail | `https://<your-domain>/api/webhooks/gmail/sync` | Integration bearer token per channel connection |
+| Meta WhatsApp Cloud | `https://office.pointfex.com/api/webhooks/whatsapp/<phone_number_id>` | Per-connection GET verify token and POST app secret; POST verified via `X-Hub-Signature-256` |
+| Gmail Pub/Sub push | `https://office.pointfex.com/api/webhooks/gmail` | Shared secret header `X-Webhook-Secret` matched against `GMAIL_WEBHOOK_SECRET` |
+| Gmail polled/synced mail | `https://office.pointfex.com/api/webhooks/gmail/sync` | Integration bearer token per channel connection |
 | n8n dispatch (optional) | `N8N_DISPATCH_URL` points at the workflow | `N8N_DISPATCH_TOKEN` bearer |
 
 The onboarding wizard in the portal displays these URLs with one-click copy.
@@ -242,7 +276,7 @@ production data.
 
 | Service | Purpose | Status |
 | --- | --- | --- |
-| PostgreSQL (Neon planned) | Durable state, evidence and reservations | Local Compose baseline ready; hosted provisioning with DevOps |
+| PostgreSQL (Supabase requested) | Durable state, evidence and reservations | Local Compose baseline ready; hosted provisioning and project/cost approval with DevOps |
 | n8n Community (persistent) | Gmail polling, WhatsApp webhooks, dispatch workflows | Endpoint contract in `docs/architecture/api-contracts.md`; set `N8N_DISPATCH_URL` and `N8N_DISPATCH_TOKEN` when provisioned |
 | Gmail API and OAuth | Threaded one-to-one replies | Integration owner: Alvi, then Shahariar after Day 2 |
 | WhatsApp Business Cloud | One-to-one chat replies within the service window | Integration owner: Alvi |

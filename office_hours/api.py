@@ -5,6 +5,7 @@ by the JWT middleware chain. Provider secrets are stored encrypted and are
 never echoed back to the browser.
 """
 import json
+import logging
 
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
@@ -20,6 +21,7 @@ from messaging.services.automation import persist_automation_script
 from accounts.middleware import user_approved
 
 SECRET_FIELDS = ("access_token", "app_secret", "client_secret", "refresh_token", "verify_token")
+logger = logging.getLogger(__name__)
 
 
 def _body(request):
@@ -160,15 +162,16 @@ def connection_create(request):
         )
     if not isinstance(credentials, dict):
         return JsonResponse({"error": "invalid_credentials"}, status=400)
+    existing = ChannelAccount.objects.filter(channel=channel, account_ref=account_ref).first()
     channel_limit = _channel_limit(request.user)
     if (
         channel_limit > 0
+        and existing is None
         and request.user.channel_accounts.count() >= channel_limit
     ):
         return JsonResponse(
             {"error": "channel_limit", "detail": "Your package limits active connections"}, status=409
         )
-    existing = ChannelAccount.objects.filter(channel=channel, account_ref=account_ref).first()
     if existing is not None and existing.owner_id != request.user.pk:
         return JsonResponse({"error": "account_taken"}, status=409)
     raw_token = ChannelAccount.issue_integration_token()
@@ -180,8 +183,17 @@ def connection_create(request):
         account = existing
         account.set_integration_token(raw_token)
     account.credentials_ciphertext = encrypt_text(json.dumps(credentials))
-    account.connection_status = "connected" if credentials else "pending"
-    account.save(update_fields=["credentials_ciphertext", "connection_status", "updated_at"])
+    # Provider credentials are not considered verified until the owner runs
+    # the channel-specific connection test.
+    account.connection_status = "pending"
+    account.save(
+        update_fields=[
+            "integration_token_hash",
+            "credentials_ciphertext",
+            "connection_status",
+            "updated_at",
+        ]
+    )
     script = persist_automation_script(account, raw_token=raw_token)
     AuditEvent.objects.create(
         actor=request.user,
@@ -205,6 +217,8 @@ def connection_test(request, account_id):
         "client_secret",
         "refresh_token",
     ]
+    if account.channel == "whatsapp":
+        required.extend(["app_secret", "verify_token"])
     missing = [name for name in required if not credentials.get(name)]
     if missing:
         account.connection_status = "error"
@@ -216,6 +230,22 @@ def connection_test(request, account_id):
                 "detail": "Missing credential fields: " + ", ".join(missing),
             },
             status=400,
+        )
+    from messaging.providers import test_connection
+    from messaging.adapters import TransportError
+
+    try:
+        test_connection(account)
+    except TransportError:
+        account.connection_status = "error"
+        account.save(update_fields=["connection_status", "updated_at"])
+        return JsonResponse(
+            {
+                "connection": _connection_payload(account),
+                "status": "error",
+                "detail": "Provider rejected the credentials or could not be reached.",
+            },
+            status=502,
         )
     account.connection_status = "connected"
     account.save(update_fields=["connection_status", "updated_at"])
@@ -239,12 +269,18 @@ def connection_mode(request, account_id):
     mode = str(payload.get("mode", "")).strip()
     if mode not in ChannelAccount.Mode.values:
         return JsonResponse({"error": "invalid_mode"}, status=400)
+    if mode == ChannelAccount.Mode.AUTO_SEND:
+        has_senders = account.allowlist.filter(kind="sender").exists()
+        has_topics = account.allowlist.filter(kind="topic").exists()
+        if not has_senders or not has_topics:
+            return JsonResponse(
+                {
+                    "error": "allowlist_required",
+                    "detail": "Set explicit sender and topic allowlists before enabling Autopilot.",
+                },
+                status=409,
+            )
     delegation.set_mode(account, mode, request.user)
-    if mode == ChannelAccount.Mode.AUTO_SEND and not account.allowlist.filter(kind="sender").exists():
-        # Switching Autopilot on from the dashboard means "handle everyone";
-        # without this the empty allowlist would silently hold every message.
-        delegation.set_allowlist(account, "sender", ["*"], request.user)
-        delegation.set_allowlist(account, "topic", ["*"], request.user)
     return JsonResponse({"connection": _connection_payload(account)})
 
 
@@ -343,6 +379,11 @@ def ai_behavior_save(request):
             delegation_service.set_allowlist(
                 account, "topic", behavior.allowlist_json["topics"], request.user
             )
+            if not behavior.allowlist_json["senders"] or not behavior.allowlist_json["topics"]:
+                if account.mode == ChannelAccount.Mode.AUTO_SEND:
+                    delegation_service.set_mode(
+                        account, ChannelAccount.Mode.REVIEW, request.user
+                    )
     AuditEvent.objects.create(actor=request.user, action="ai.behavior_saved", detail="")
     return JsonResponse({"saved": True})
 
@@ -409,7 +450,16 @@ def scan_now(request):
         try:
             result = poll_account(account, force_recent=True)
         except Exception as error:
-            result = {"scanned": 0, "ingested": 0, "errors": [str(error)]}
+            logger.warning(
+                "Manual Gmail scan failed for account pk=%s (%s)",
+                account.pk,
+                type(error).__name__,
+            )
+            result = {
+                "scanned": 0,
+                "ingested": 0,
+                "errors": ["Mailbox scan failed; please try again or contact support."],
+            }
         totals["scanned"] += result["scanned"]
         totals["ingested"] += result["ingested"]
         totals["errors"].extend(result["errors"])

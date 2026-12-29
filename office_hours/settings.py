@@ -49,6 +49,14 @@ if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS:
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 DEBUG = os.getenv("DEBUG", "").lower() == "true"
 CSRF_TRUSTED_ORIGINS = csv_setting("CSRF_TRUSTED_ORIGINS")
+HTTPS_DEPLOYMENT = any(
+    origin.lower().startswith("https://") for origin in CSRF_TRUSTED_ORIGINS
+)
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = HTTPS_DEPLOYMENT
+CSRF_COOKIE_SECURE = HTTPS_DEPLOYMENT
+SECURE_SSL_REDIRECT = HTTPS_DEPLOYMENT
+SECURE_HSTS_SECONDS = 31536000 if HTTPS_DEPLOYMENT else 0
 
 try:
     db = dj_database_url.config(conn_health_checks=True)
@@ -122,6 +130,19 @@ JWT_SECRET = os.getenv("JWT_SECRET", "")
 # Provider secrets at rest (Fernet). Falls back to a SECRET_KEY-derived key
 # for local development only; production must set the explicit key.
 CREDENTIALS_ENCRYPTION_KEY = os.getenv("CREDENTIALS_ENCRYPTION_KEY", "")
+REQUIRE_CREDENTIALS_ENCRYPTION_KEY = (
+    os.getenv("REQUIRE_CREDENTIALS_ENCRYPTION_KEY", "false").strip().lower()
+    in ("true", "1", "yes")
+)
+if REQUIRE_CREDENTIALS_ENCRYPTION_KEY and not CREDENTIALS_ENCRYPTION_KEY:
+    raise ImproperlyConfigured("Missing env vars: CREDENTIALS_ENCRYPTION_KEY")
+if CREDENTIALS_ENCRYPTION_KEY:
+    from cryptography.fernet import Fernet
+
+    try:
+        Fernet(CREDENTIALS_ENCRYPTION_KEY.encode("ascii"))
+    except (ValueError, TypeError, UnicodeEncodeError):
+        raise ImproperlyConfigured("Invalid CREDENTIALS_ENCRYPTION_KEY") from None
 
 # Outbound provider calls are simulated while DRY_RUN is true (the default).
 DRY_RUN = os.getenv("DRY_RUN", "true").strip().lower() not in ("false", "0", "no")
@@ -136,18 +157,7 @@ if "test" in sys.argv:
 # Public origin used when compiling webhook callback URLs for onboarding.
 PUBLIC_BASE_URL = os.getenv("PUBLIC_BASE_URL", "")
 
-# Browser origins allowed to call the JSON APIs.
-CORS_ALLOWED_ORIGINS = [
-    origin.strip()
-    for origin in os.getenv("CORS_ALLOWED_ORIGINS", "").split(",")
-    if origin.strip()
-]
-
-LOGIN_URL = "/login/"
-LOGIN_REDIRECT_URL = "/dashboard/"
-LOGOUT_REDIRECT_URL = "/login/"
-
-LOGIN_URL = "login"
-LOGIN_REDIRECT_URL = "inbox"
-LOGOUT_REDIRECT_URL = "login"
+LOGIN_URL = "/login"
+LOGIN_REDIRECT_URL = "/dashboard"
+LOGOUT_REDIRECT_URL = "/login"
 OFFICE_HOURS_DEMO_DISPATCH_URL = os.getenv("OFFICE_HOURS_DEMO_DISPATCH_URL", "")

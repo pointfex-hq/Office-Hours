@@ -23,13 +23,11 @@ class PortalPageTests(TestCase):
             response = self.client.get(url)
             self.assertEqual(response.status_code, 200, url)
 
-    def test_landing_contains_pricing_and_cta(self):
+    def test_landing_loads_react_application_shell(self):
         body = self.client.get("/").content.decode("utf-8")
-        self.assertIn("Get started", body)
-        self.assertIn("Starter", body)
-        self.assertIn("Pro", body)
-        self.assertIn("Business", body)
-        self.assertIn("How it works", body)
+        self.assertIn('id="app-root"', body)
+        self.assertIn('/static/build/assets/app.js', body)
+        self.assertIn('/static/build/assets/index.css', body)
 
     def test_app_pages_require_sign_in(self):
         for url in ("/dashboard", "/dashboard/inbox", "/dashboard/settings",
@@ -47,9 +45,8 @@ class PortalPageTests(TestCase):
 
     def test_settings_page_wires_behavior_and_sections(self):
         body = self.auth.get("/dashboard/settings").content.decode("utf-8")
-        for marker in ("data-behavior-form", "data-section-form", "data-account-summary",
-                       "data-section-list"):
-            self.assertIn(marker, body)
+        self.assertIn('id="app-root"', body)
+        self.assertIn('/static/build/assets/app.js', body)
 
     def test_behavior_save_round_trip(self):
         response = post(self.auth, "/api/ai-behavior/save", {
@@ -84,7 +81,7 @@ class PortalPageTests(TestCase):
         })
         self.assertEqual(response.status_code, 201)
         body = response.json()
-        self.assertEqual(body["connection"]["connection_status"], "connected")
+        self.assertEqual(body["connection"]["connection_status"], "pending")
         script = body["automation_script"]
         self.assertIn("callback_url", script["webhook"])
         self.assertIn("/api/webhooks/whatsapp/demo-chat", script["webhook"]["callback_url"])
@@ -94,14 +91,34 @@ class PortalPageTests(TestCase):
         listing = self.auth.get("/api/connections").json()
         self.assertEqual(len(listing["connections"]), 1)
         self.assertNotIn("sandbox-token", json.dumps(listing))
+        from messaging.models import ChannelAccount
+
+        account = ChannelAccount.objects.get(pk=body["connection"]["id"])
+        self.assertNotIn("sandbox-token", account.credentials_ciphertext)
+        updated = post(self.auth, "/api/connections/create", {
+            "channel": "whatsapp",
+            "account_id": "demo-chat",
+            "credentials": {"access_token": "rotated-sandbox-token", "verify_token": "verify-me"},
+        })
+        self.assertEqual(updated.status_code, 201)
+        account.refresh_from_db()
+        self.assertTrue(
+            account.verify_integration_token(updated.json()["automation_script"]["intake_token"])
+        )
 
     def test_connection_test_validates_saved_credentials(self):
+        from unittest.mock import patch
+
         created = post(self.auth, "/api/connections/create", {
             "channel": "gmail",
             "account_id": "instructor@example.edu",
             "credentials": {"client_id": "cid", "client_secret": "csec", "refresh_token": "rtok"},
         }).json()
-        tested = post(self.auth, f"/api/connections/{created['connection']['id']}/test", {})
+        with patch(
+            "messaging.providers._http_post",
+            return_value=(200, '{"access_token":"short-lived-test-token"}'),
+        ):
+            tested = post(self.auth, f"/api/connections/{created['connection']['id']}/test", {})
         self.assertEqual(tested.status_code, 200)
         self.assertEqual(tested.json()["status"], "connected")
 
@@ -114,18 +131,52 @@ class PortalPageTests(TestCase):
         self.assertEqual(denied.status_code, 400)
         self.assertIn("client_secret", denied.json()["detail"])
 
+    def test_whatsapp_connection_test_checks_saved_account_token(self):
+        from unittest.mock import patch
+
+        created = post(self.auth, "/api/connections/create", {
+            "channel": "whatsapp",
+            "account_id": "phone-id-1",
+            "credentials": {
+                "access_token": "account-token",
+                "app_secret": "account-app-secret",
+                "verify_token": "account-verify-token",
+            },
+        }).json()
+        with patch("messaging.providers._http_get", return_value=(200, '{"id":"phone-id-1"}')) as check:
+            tested = post(self.auth, f"/api/connections/{created['connection']['id']}/test", {})
+        self.assertEqual(tested.status_code, 200)
+        self.assertEqual(tested.json()["status"], "connected")
+        self.assertIn("Bearer account-token", check.call_args.kwargs["headers"]["Authorization"])
+
+    def test_whatsapp_connection_test_requires_per_account_webhook_secrets(self):
+        created = post(self.auth, "/api/connections/create", {
+            "channel": "whatsapp",
+            "account_id": "phone-id-missing-secrets",
+            "credentials": {"access_token": "account-token"},
+        }).json()
+        tested = post(self.auth, f"/api/connections/{created['connection']['id']}/test", {})
+        self.assertEqual(tested.status_code, 400)
+        self.assertIn("app_secret", tested.json()["detail"])
+        self.assertIn("verify_token", tested.json()["detail"])
+
     def test_mode_and_pause_controls(self):
         account_id = post(self.auth, "/api/connections/create", {
             "channel": "gmail", "account_id": "instructor@example.edu", "credentials": {},
         }).json()["connection"]["id"]
-        mode = post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "auto_send"}).json()
+        post(self.auth, "/api/ai-behavior/save", {
+            "allowlist": {"senders": ["student@example.edu"], "topics": ["format"]},
+        })
+        mode_response = post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "auto_send"})
+        self.assertEqual(mode_response.status_code, 200)
+        mode = mode_response.json()
         self.assertEqual(mode["connection"]["mode"], "auto_send")
         paused = post(self.auth, f"/api/connections/{account_id}/pause", {"paused": True}).json()
         self.assertTrue(paused["connection"]["is_paused"])
         disconnected = post(self.auth, f"/api/connections/{account_id}/disconnect", {}).json()
         self.assertFalse(disconnected["connection"]["is_connected"])
 
-    def test_enabling_autopilot_seeds_wildcard_allowlist(self):
+    def test_enabling_autopilot_requires_explicit_allowlists(self):
         from messaging.models import ChannelAccount
 
         account_id = post(self.auth, "/api/connections/create", {
@@ -134,13 +185,21 @@ class PortalPageTests(TestCase):
         account = ChannelAccount.objects.get(pk=account_id)
         self.assertEqual(account.allowlist.count(), 0)
 
-        post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "auto_send"})
+        denied = post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "auto_send"})
+        self.assertEqual(denied.status_code, 409)
+        self.assertEqual(denied.json()["error"], "allowlist_required")
         account.refresh_from_db()
-        self.assertEqual(account.mode, "auto_send")
-        self.assertTrue(account.allowlist.filter(kind="sender", value="*").exists())
-        self.assertTrue(account.allowlist.filter(kind="topic", value="*").exists())
+        self.assertEqual(account.mode, "review")
+        self.assertEqual(account.allowlist.count(), 0)
 
-        # Switching off and on again does not duplicate entries.
-        post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "review"})
-        post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "auto_send"})
-        self.assertEqual(account.allowlist.filter(kind="sender").count(), 1)
+        post(self.auth, "/api/ai-behavior/save", {
+            "allowlist": {"senders": ["student@example.edu"], "topics": ["format"]},
+        })
+        enabled = post(self.auth, f"/api/connections/{account_id}/mode", {"mode": "auto_send"})
+        self.assertEqual(enabled.status_code, 200)
+        self.assertEqual(enabled.json()["connection"]["mode"], "auto_send")
+        post(self.auth, "/api/ai-behavior/save", {
+            "allowlist": {"senders": [], "topics": ["format"]},
+        })
+        account.refresh_from_db()
+        self.assertEqual(account.mode, "review")

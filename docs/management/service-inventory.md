@@ -5,8 +5,8 @@ Planned services for the pilot. Dates are coordination targets in December 2026.
 | Service | Contact | Target | Evidence requested |
 | --- | --- | --- | --- |
 | GitHub and Actions | Rahid | 19 Dec | Team access, dev PR checks and release branch mapping |
-| Render | Rahid | 20 Dec | Single Django service, HTTPS, migration procedure and database-aware health check |
-| Neon PostgreSQL | Rahid | 20 Dec | SSL, isolated data, capacity and recovery contact |
+| Dokploy | Rahid / DevOps | Active | Single Django service, HTTPS, migration procedure and database-aware health check |
+| Supabase PostgreSQL (requested; pending approval) | Rahid / DevOps | TBD | Free-tier/cost approval, SSL, isolated data, capacity and recovery contact |
 | n8n Community | Alvi | 20 Dec | Host owner, persistent volume and restart check |
 | ngrok | Alvi | 19 Dec | Restricted HTTPS routing and private editor |
 | Gmail API and OAuth | Alvi then Shahariar | 19 Dec | Sandbox consent, registered redirect and controlled mailbox |

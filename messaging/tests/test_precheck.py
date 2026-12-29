@@ -96,6 +96,21 @@ class PrecheckTests(TestCase):
         reservation = dispatch.reserve(inbound, revision=1, path="automatic")
         self.submit_expecting_on(reservation, "review_mode")
 
+    def test_automatic_path_rechecks_global_autopilot_kill_switch(self):
+        from accounts.models import SystemSettings
+
+        delegation.set_mode(self.account, "auto_send", self.owner)
+        delegation.set_allowlist(self.account, "sender", ["student-1"], self.owner)
+        delegation.set_allowlist(self.account, "topic", ["format"], self.owner)
+        inbound = make_inbound(self.account, provider_message_id="mail-master-off")
+        make_draft(inbound)
+        reservation = dispatch.reserve(inbound, revision=1, path="automatic")
+        settings = SystemSettings.get()
+        settings.autopilot_master_enabled = False
+        settings.save(update_fields=["autopilot_master_enabled", "updated_at"])
+
+        self.submit_expecting_on(reservation, "master_disabled")
+
     def test_automatic_path_rechecks_sender_allowlist(self):
         delegation.set_mode(self.account, "auto_send", self.owner)
         inbound = make_inbound(self.account, provider_message_id="mail-4")

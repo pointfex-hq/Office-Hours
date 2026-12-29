@@ -1,10 +1,10 @@
 """Poll a Gmail connection and run new mail through the full pipeline.
 
-Each invocation ingests messages newer than the account's sync marker,
-generates the three-option drafts and lets autopilot dispatch eligible
-replies. Run it on an interval (cron, task scheduler) or use ``--watch``.
+The first pass fetches the latest 40 inbox messages. Later passes use Gmail
+History IDs so newly added messages are fetched without relying on a
+wall-clock cutoff. The watcher re-reads active accounts every pass.
 
-    python manage.py poll_gmail --user demo --watch --interval 120
+    python manage.py poll_gmail --watch --interval 15
 """
 import json
 import os
@@ -13,11 +13,29 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from django.contrib.auth import get_user_model
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django.utils import timezone
 
 from messaging.models import Channel, ChannelAccount
+
+
+class GmailApiError(Exception):
+    def __init__(self, status):
+        self.status = status
+        super().__init__(f"Gmail API returned HTTP {status}")
+
+
+def gmail_get(token, url):
+    request = urllib.request.Request(
+        url, headers={"Authorization": "Bearer " + token}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.loads(response.read().decode())
+    except urllib.error.HTTPError as error:
+        raise GmailApiError(error.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise GmailApiError(0) from None
 
 
 def gmail_access_token(credentials):
@@ -31,22 +49,62 @@ def gmail_access_token(credentials):
         }).encode(),
         method="POST",
     )
-    return json.loads(urllib.request.urlopen(request, timeout=15).read().decode())["access_token"]
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.loads(response.read().decode())["access_token"]
+    except urllib.error.HTTPError as error:
+        raise GmailApiError(error.code) from None
+    except (urllib.error.URLError, TimeoutError, OSError, KeyError, ValueError):
+        raise GmailApiError(0) from None
 
 
-def list_message_ids(token, after_epoch=None, limit=40):
-    params = {"maxResults": str(limit)}
-    if after_epoch:
-        params["q"] = "in:inbox after:%d" % after_epoch
-    else:
-        params["q"] = "in:inbox"
+def list_message_ids(token, limit=40):
+    params = {"maxResults": str(limit), "q": "in:inbox"}
     query = urllib.parse.urlencode(params)
-    request = urllib.request.Request(
-        "https://gmail.googleapis.com/gmail/v1/users/me/messages?" + query,
-        headers={"Authorization": "Bearer " + token},
+    body = gmail_get(
+        token, "https://gmail.googleapis.com/gmail/v1/users/me/messages?" + query
     )
-    body = json.loads(urllib.request.urlopen(request, timeout=15).read().decode())
-    return [item["id"] for item in body.get("messages", [])]
+    return [item["id"] for item in body.get("messages", []) if item.get("id")]
+
+
+def current_history_id(token):
+    profile = gmail_get(
+        token, "https://gmail.googleapis.com/gmail/v1/users/me/profile"
+    )
+    return str(profile.get("historyId") or "")
+
+
+def history_message_ids(token, start_history_id):
+    """Return new message IDs and the latest safe cursor across all pages."""
+    base_url = "https://gmail.googleapis.com/gmail/v1/users/me/history"
+    params = {
+        "startHistoryId": str(start_history_id),
+        "historyTypes": "messageAdded",
+        "maxResults": "500",
+    }
+    message_ids = []
+    seen = set()
+    latest_history_id = ""
+    page_token = ""
+    while True:
+        query = dict(params)
+        if page_token:
+            query["pageToken"] = page_token
+        body = gmail_get(token, base_url + "?" + urllib.parse.urlencode(query))
+        if not latest_history_id:
+            # Use the first page's high-water mark. Later pages belong to that
+            # same snapshot; using their newer current historyId could skip
+            # mail appended while pagination is in progress.
+            latest_history_id = str(body.get("historyId") or start_history_id)
+        for history in body.get("history", []) or []:
+            for addition in history.get("messagesAdded", []) or []:
+                message_id = (addition.get("message") or {}).get("id")
+                if message_id and message_id not in seen:
+                    seen.add(message_id)
+                    message_ids.append(message_id)
+        page_token = body.get("nextPageToken") or ""
+        if not page_token:
+            return message_ids, latest_history_id
 
 
 def fetch_message(token, message_id):
@@ -77,30 +135,46 @@ def poll_account(account, force_recent=False):
         credentials = json.loads(decrypt_text(account.credentials_ciphertext) or "{}")
     except (CryptoError, ValueError):
         return {"scanned": 0, "ingested": 0, "errors": ["no usable credentials"]}
-    if not credentials.get("refresh_token"):
-        return {"scanned": 0, "ingested": 0, "errors": ["missing refresh token"]}
+    if not isinstance(credentials, dict) or not all(
+        credentials.get(key) for key in ("client_id", "client_secret", "refresh_token")
+    ):
+        return {"scanned": 0, "ingested": 0, "errors": ["missing Gmail OAuth credentials"]}
 
     token = gmail_access_token(credentials)
-    if force_recent:
-        message_ids = list_message_ids(token, None, 40)
+    marker = str(account.sync_marker or "")
+    if force_recent or not marker:
+        # Capture the cursor before listing. Any mail arriving during bootstrap
+        # has a higher history ID and is picked up on the next incremental pass.
+        new_marker = current_history_id(token)
+        message_ids = list_message_ids(token, 40)
     else:
         try:
-            after_epoch = int(account.sync_marker)
-        except (TypeError, ValueError):
-            after_epoch = None
-        message_ids = list_message_ids(token, after_epoch, 40)
-        if not after_epoch and not message_ids:
-            message_ids = list_message_ids(token, None, 40)
+            message_ids, new_marker = history_message_ids(token, marker)
+        except GmailApiError as error:
+            if error.status != 404:
+                return {
+                    "scanned": 0,
+                    "ingested": 0,
+                    "errors": [f"Gmail history request failed (HTTP {error.status or 'network'})."],
+                }
+            # Gmail expires old history cursors. Re-bootstrap safely and move
+            # to a current cursor instead of silently skipping future mail.
+            new_marker = current_history_id(token)
+            message_ids = list_message_ids(token, 40)
 
     ingested = 0
     for message_id in message_ids:
         resource = fetch_message(token, message_id)
-        _inbound, created = gmail_service.ingest_gmail_message(resource, account=account)
+        labels = resource.get("labelIds")
+        if labels is not None and "INBOX" not in labels:
+            continue
+        inbound, created = gmail_service.ingest_gmail_message(resource, account=account)
         if created:
             ingested += 1
-            on_inbound(_inbound)
+        if created or not hasattr(inbound, "draft_bundle"):
+            on_inbound(inbound)
 
-    account.sync_marker = str(int(time.time()))
+    account.sync_marker = new_marker
     account.save(update_fields=["sync_marker"])
     return {"scanned": len(message_ids), "ingested": ingested, "errors": []}
 
@@ -128,29 +202,34 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("--user", help="Limit to one owner (username or email)")
         parser.add_argument("--watch", action="store_true", help="Keep polling forever")
-        parser.add_argument("--interval", type=int, default=120, help="Seconds between polls")
+        parser.add_argument("--interval", type=int, default=15, help="Seconds between polls")
 
     def handle(self, *args, **options):
-        accounts = ChannelAccount.objects.filter(
-            channel=Channel.GMAIL, connected=True
-        ).select_related("owner")
-        if options.get("user"):
-            lookup = options["user"]
-            accounts = accounts.filter(owner__username=lookup) | accounts.filter(
-                owner__email__iexact=lookup
-            )
-        accounts = list(accounts)
-        if not accounts:
-            raise CommandError("No connected Gmail accounts match")
-
         while True:
+            accounts = ChannelAccount.objects.filter(
+                channel=Channel.GMAIL,
+                connected=True,
+                connection_status="connected",
+            ).select_related("owner")
+            if options.get("user"):
+                lookup = options["user"]
+                accounts = accounts.filter(owner__username=lookup) | accounts.filter(
+                    owner__email__iexact=lookup
+                )
+            accounts = list(accounts)
             totals = {"scanned": 0, "ingested": 0, "errors": []}
             for account in accounts:
                 try:
                     result = poll_account(account)
                 except Exception as error:  # a poll failure must never kill the loop
-                    result = {"scanned": 0, "ingested": 0, "errors": [str(error)]}
-                    self.stderr.write(f"[{account.account_ref}] poll failed: {error}")
+                    result = {
+                        "scanned": 0,
+                        "ingested": 0,
+                        "errors": [f"poll failed ({type(error).__name__})"],
+                    }
+                    self.stderr.write(
+                        f"[{account.account_ref}] poll failed ({type(error).__name__})"
+                    )
                 totals["scanned"] += result["scanned"]
                 totals["ingested"] += result["ingested"]
                 totals["errors"].extend(result["errors"])
@@ -173,4 +252,4 @@ class Command(BaseCommand):
                 self.stderr.write(f"resume sweep failed: {error}")
             if not options.get("watch"):
                 break
-            time.sleep(max(30, options["interval"]))
+            time.sleep(max(5, options["interval"]))
