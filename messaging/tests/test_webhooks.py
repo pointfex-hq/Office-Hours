@@ -342,6 +342,8 @@ class GmailWebhookTests(TestCase):
         )
         reservation.reply_all = True
         reservation.save(update_fields=["reply_all"])
+        self.account.dry_run = False
+        self.account.save(update_fields=["dry_run", "updated_at"])
 
         with patch.object(GmailApiAdapter, "_access_token", return_value="test-access"), patch(
             "messaging.providers._http_post",
