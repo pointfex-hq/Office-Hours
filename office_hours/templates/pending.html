@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Pending approval{% endblock %}
+{% block page_id %}pending{% endblock %}
+{% block content %}
+<section class="auth-wrap">
+  <div class="auth-card">
+    <div class="card">
+      <h1 style="font-size:1.8rem">Your account is pending approval</h1>
+      <p class="muted">
+        An administrator must approve your account before you can use Office Hours.
+        Sign in again later, or ask your team lead to approve it in the CMS.
+      </p>
+      <div class="alert alert-info">
+        Once approved you will be able to connect channels, review drafts and configure autopilot.
+      </div>
+      <div class="hero-actions" style="margin-top:18px">
+        <a class="btn btn-secondary" href="{% url 'logout' %}">Sign out</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

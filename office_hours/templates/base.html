@@ -1,0 +1,26 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="A calm, review-first AI assistant for your course inbox.">
+  <title>{% block title %}Office Hours{% endblock %} — Office Hours</title>
+  <link rel="stylesheet" href="{% static 'build/assets/index.css' %}">
+  <script>
+    window.CSRF_TOKEN = "{{ csrf_token }}";
+    window.APP_STATE = {
+      authenticated: {{ user.is_authenticated|yesno:"true,false" }},
+      approved: {{ user.is_authenticated|yesno:"true,false" }} && {% if user.is_authenticated %}{% if user.is_superuser or user.is_staff %}true{% else %}{{ user.profile.is_approved|yesno:"true,false" }}{% endif %}{% else %}false{% endif %},
+      user: {% if user.is_authenticated %}"{{ user.email|escapejs }}"{% else %}null{% endif %},
+      role: {% if user.is_authenticated %}{% if user.is_superuser %}"admin"{% else %}"{{ user.profile.role|default:'owner'|escapejs }}"{% endif %}{% else %}null{% endif %}
+    };
+  </script>
+</head>
+<body>
+  <a class="skip-link" href="#app-root">Skip to content</a>
+  <div id="app-root"></div>
+  <script type="module" src="{% static 'build/assets/app.js' %}"></script>
+</body>
+</html>

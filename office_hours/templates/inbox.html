@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Review queue{% endblock %}
+{% block page_id %}inbox{% endblock %}
+{% block content %}
+<section class="app-shell" data-inbox>
+  <div class="container">
+    <div class="page-head">
+      <div>
+        <h1>Review queue</h1>
+        <p class="muted">Every newly arrived message appears here automatically — with the AI reply and its delivery state. Edit variables, then approve, dismiss or take over.</p>
+      </div>
+      <div class="field" style="min-width:200px">
+        <label for="inbox-filter">Channel</label>
+        <select class="select" id="inbox-filter" data-inbox-filter>
+          <option value="all">All channels</option>
+          <option value="whatsapp">WhatsApp Business</option>
+          <option value="gmail">Gmail</option>
+        </select>
+        <div class="status-strip" style="margin:10px 0 0">
+          <span class="badge badge-success" data-live-status>Live · connecting…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="panel split-list" data-inbox-list>
+        <div class="panel-body muted">Loading messages…</div>
+      </div>
+      <div class="panel" data-inbox-detail>
+        <div class="panel-body muted">Select a message to review its drafts.</div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:22px">
+      <h3>Delivery states</h3>
+      <div class="status-strip">
+        <span class="badge badge-info">queued</span>
+        <span class="badge badge-success">accepted</span>
+        <span class="badge badge-success">delivered</span>
+        <span class="badge badge-danger">failed</span>
+        <span class="badge badge-warning">blocked 24h window</span>
+        <span class="badge badge-neutral">duplicate suppressed</span>
+      </div>
+      <p class="muted" style="margin:0">
+        One durable send reservation exists per inbound message, so replays and double approvals can never
+        produce a second outbound submission. Uncertain outcomes freeze as <strong>unknown</strong> until reconciled.
+      </p>
+    </div>
+  </div>
+</section>
+{% endblock %}
