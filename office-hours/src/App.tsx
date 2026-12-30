@@ -79,8 +79,10 @@ function Shell({ children }: { children: ReactNode }) {
   if ((window as AppWindow).APP_STATE?.role === "admin" || getTokens().user?.role === "admin") {
     links.push({ to: "/cms", label: "Admin", icon: ShieldCheck })
   }
+  const currentLabel = links.find(x => x.to === location.pathname)?.label || (location.pathname === "/packages" ? "Plans & access" : "Office Hours")
   return <div className="app-frame">
-    <aside className={`app-sidebar ${mobileOpen ? "is-open" : ""}`}>
+    <a href="#main-content" className="skip-link">Skip to main content</a>
+    <aside className={`app-sidebar ${mobileOpen ? "is-open" : ""}`} aria-label="Workspace navigation">
       <Link to="/dashboard" className="brand-lockup" onClick={() => setMobileOpen(false)}>
         <span className="brand-icon"><Sparkles size={17} /></span>
         <span>office hours<span className="brand-caption">PERSONAL AI WORK CLONE</span></span>
@@ -88,19 +90,19 @@ function Shell({ children }: { children: ReactNode }) {
       <div className="workspace-switch"><div className="workspace-avatar">A</div><div><strong>Argon course</strong><small>Instructor workspace</small></div><ChevronDown size={15} /></div>
       <p className="nav-heading">WORKSPACE</p>
       <nav className="side-nav" aria-label="Workspace">
-        {links.map(({ to, label, icon: Icon }) => <Link key={to} to={to} onClick={() => setMobileOpen(false)} className={`side-link ${location.pathname === to ? "active" : ""}`}><Icon size={17} /><span>{label}</span>{label === "Review inbox" && <span className="nav-dot" />}</Link>)}
+        {links.map(({ to, label, icon: Icon }) => <Link key={to} to={to} onClick={() => setMobileOpen(false)} aria-current={location.pathname === to ? "page" : undefined} className={`side-link ${location.pathname === to ? "active" : ""}`}><Icon size={17} aria-hidden="true" /><span>{label}</span>{label === "Review inbox" && <span className="nav-dot" aria-hidden="true" />}</Link>)}
       </nav>
       <Separator className="my-5 bg-white/10" />
-      <div className="sidebar-note"><div className="flex items-center gap-2 text-xs font-semibold"><ShieldCheck size={15} />Private by design</div><p>Replies stay in review until you enable autopilot for a channel.</p><Link to="/dashboard/settings">Review safety settings <ArrowRight size={13} /></Link></div>
-      <div className="sidebar-bottom"><Link className="side-link" to="/packages"><BookOpen size={16} />Plans & access</Link><Link className="side-link" to="/dashboard/settings"><CircleHelp size={16} />Help & safety</Link></div>
+      <div className="sidebar-note"><div className="flex items-center gap-2 text-xs font-semibold"><ShieldCheck size={15} aria-hidden="true" />Private by design</div><p>Replies stay in review until you enable autopilot for a channel.</p><Link to="/dashboard/settings">Review safety settings <ArrowRight size={13} aria-hidden="true" /></Link></div>
+      <div className="sidebar-bottom"><Link className={`side-link ${location.pathname === "/packages" ? "active" : ""}`} aria-current={location.pathname === "/packages" ? "page" : undefined} to="/packages" onClick={() => setMobileOpen(false)}><BookOpen size={16} aria-hidden="true" />Plans & access</Link><Link className="side-link" to="/dashboard/settings" onClick={() => setMobileOpen(false)}><CircleHelp size={16} aria-hidden="true" />Help & safety</Link></div>
       <button className="profile-button" onClick={() => { localStorage.removeItem(TOKEN_KEY); window.location.href = "/login" }}>
         <Avatar className="size-8"><AvatarFallback>{initials(email)}</AvatarFallback></Avatar><span className="profile-copy"><strong>{email.split("@")[0]}</strong><small>{email}</small></span><LogOut size={15} />
       </button>
     </aside>
     {mobileOpen && <button className="mobile-backdrop" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
     <div className="app-main">
-      <header className="topbar"><Button variant="ghost" size="icon" className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle navigation"><Menu size={19} /></Button><div className="breadcrumbs"><span>Workspace</span><span>/</span><strong>{links.find(x => x.to === location.pathname)?.label || "Office Hours"}</strong></div><div className="topbar-actions"><div className="connection-indicator"><span />All systems operational</div><Button variant="outline" size="sm" asChild><Link to="/onboarding"><Plus size={15} /> Add connection</Link></Button></div></header>
-      <main className="page-content">{children}</main>
+      <header className="topbar"><Button variant="ghost" size="icon" className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle navigation" aria-expanded={mobileOpen}><Menu size={19} /></Button><div className="breadcrumbs"><span>Workspace</span><span aria-hidden="true">/</span><strong>{currentLabel}</strong></div><div className="topbar-actions"><div className="connection-indicator"><span aria-hidden="true" />All systems operational</div><Button variant="outline" size="sm" asChild><Link to="/onboarding"><Plus size={15} aria-hidden="true" /> Add connection</Link></Button></div></header>
+      <main id="main-content" tabIndex={-1} className="page-content">{children}</main>
       <footer className="app-footer"><span>Office Hours · Team Argon</span><span>Replies are reviewed or sent according to your channel settings.</span></footer>
     </div>
     <Toaster position="bottom-right" richColors />
@@ -376,20 +378,25 @@ function AuthPage({ register = false }: { register?: boolean }) {
   const [name, setName] = useState("")
   const [password, setPassword] = useState("")
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   async function submit(event: FormEvent) {
-    event.preventDefault(); setBusy(true)
+    event.preventDefault(); setBusy(true); setError(null)
     try {
       const data = await api(register ? "/api/auth/register" : "/api/auth/login", { email, password, ...(register ? { name } : {}) })
       localStorage.setItem(TOKEN_KEY, JSON.stringify({ access: data.access, refresh: data.refresh, user: data.user }))
       if (!data.user?.approved) navigate("/pending")
       else navigate("/dashboard")
-    } catch (e) { toast.error((e as Error).message) } finally { setBusy(false) }
+    } catch (e) {
+      const msg = (e as Error).message
+      setError(msg)
+      toast.error(msg)
+    } finally { setBusy(false) }
   }
-  return <div className="auth-page"><div className="auth-aside"><Link to="/" className="brand-lockup"><span className="brand-icon"><Sparkles size={17} /></span><span>office hours<span className="brand-caption">PERSONAL AI WORK CLONE</span></span></Link><div className="auth-pitch"><span className="eyebrow">A LITTLE MORE SPACE TO TEACH</span><h2>More time for the work that matters.</h2><p>Let AI help with the routine questions while you stay in control of every reply.</p><div className="auth-quote">“A calm inbox gives me room to focus on my students.”<small>— Built for instructors</small></div></div><span className="auth-footnote">Private by design · Review-first by default</span></div><div className="auth-form-side"><div className="auth-form-wrap"><div className="mobile-brand"><Link to="/" className="brand-lockup"><span className="brand-icon"><Sparkles size={17} /></span>office hours</Link></div><span className="eyebrow">{register ? "START YOUR WORKSPACE" : "WELCOME BACK"}</span><h1>{register ? "Create your account" : "Sign in to Office Hours"}</h1><p className="auth-subtitle">{register ? "Set up your instructor workspace in a couple of minutes." : "Your course inbox is ready when you are."}</p><form className="form-stack auth-form" onSubmit={submit}>{register && <div className="form-field"><Label htmlFor="name">Your name</Label><Input id="name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" required /></div>}<div className="form-field"><Label htmlFor="email">Email address</Label><Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></div><div className="form-field"><div className="label-between"><Label htmlFor="password">Password</Label></div><Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete={register ? "new-password" : "current-password"} minLength={register ? 10 : undefined} required /></div><Button type="submit" className="w-full" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"} <ArrowRight size={16} /></Button></form><p className="auth-switch">{register ? "Already have an account?" : "New to Office Hours?"} <Link to={register ? "/login" : "/register"}>{register ? "Sign in" : "Create an account"}</Link></p><p className="auth-legal">By continuing, you agree to use this workspace with approved course material and authorized communication channels.</p></div></div><Toaster position="bottom-right" richColors /></div>
+  return <div className="auth-page"><aside className="auth-aside" aria-label="Workspace overview"><Link to="/" className="brand-lockup"><span className="brand-icon"><Sparkles size={17} aria-hidden="true" /></span><span>office hours<span className="brand-caption">PERSONAL AI WORK CLONE</span></span></Link><div className="auth-pitch"><span className="eyebrow">A LITTLE MORE SPACE TO TEACH</span><h2>More time for the work that matters.</h2><p>Let AI help with the routine questions while you stay in control of every reply.</p><div className="auth-quote">“A calm inbox gives me room to focus on my students.”<small>— Built for instructors</small></div></div><span className="auth-footnote">Private by design · Review-first by default</span></aside><main className="auth-form-side"><div className="auth-form-wrap"><div className="mobile-brand"><Link to="/" className="brand-lockup"><span className="brand-icon"><Sparkles size={17} aria-hidden="true" /></span>office hours</Link></div><span className="eyebrow">{register ? "START YOUR WORKSPACE" : "WELCOME BACK"}</span><h1>{register ? "Create your account" : "Sign in to Office Hours"}</h1><p className="auth-subtitle">{register ? "Set up your instructor workspace in a couple of minutes." : "Your course inbox is ready when you are."}</p>{error && <div className="cms-alert cms-alert-error mb-4" role="alert">{error}</div>}<form className="form-stack auth-form" onSubmit={submit}>{register && <div className="form-field"><Label htmlFor="name">Your name</Label><Input id="name" value={name} onChange={e => setName(e.target.value)} autoComplete="name" required /></div>}<div className="form-field"><Label htmlFor="email">Email address</Label><Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" required /></div><div className="form-field"><div className="label-between"><Label htmlFor="password">Password</Label></div><Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete={register ? "new-password" : "current-password"} minLength={register ? 10 : undefined} required /></div><Button type="submit" className="w-full" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"} <ArrowRight size={16} aria-hidden="true" /></Button></form><p className="auth-switch">{register ? "Already have an account?" : "New to Office Hours?"} <Link to={register ? "/login" : "/register"}>{register ? "Sign in" : "Create an account"}</Link></p><p className="auth-legal">By continuing, you agree to use this workspace with approved course material and authorized communication channels.</p></div></main><Toaster position="bottom-right" richColors /></div>
 }
 
 function PublicLanding() {
-  return <div className="landing-page"><header className="landing-nav"><Link to="/" className="brand-lockup"><span className="brand-icon"><Sparkles size={17} /></span>office hours</Link><div><a href="#how-it-works">How it works</a><a href="#safety">Safety</a><Button variant="ghost" asChild><Link to="/login">Sign in</Link></Button><Button asChild><Link to="/register">Get started</Link></Button></div></header><section className="landing-hero"><div className="hero-copy"><Badge variant="secondary"><Sparkles size={13} /> A calmer course inbox</Badge><h1>Give every student a thoughtful answer.<em> Keep your time, too.</em></h1><p>Office Hours helps instructors draft replies to common course questions, with review controls that keep you in charge.</p><div className="hero-actions"><Button size="lg" asChild><Link to="/register">Create your workspace <ArrowRight size={16} /></Link></Button><Button size="lg" variant="outline" asChild><a href="#how-it-works">See how it works</a></Button></div><div className="hero-trust"><ShieldCheck size={15} /> Review-first controls · Gmail and WhatsApp · Course-grounded replies</div></div><div className="hero-preview"><div className="preview-window"><div className="preview-top"><span /><span /><span /><small>Review inbox</small></div><div className="preview-toolbar"><strong>Messages</strong><Badge variant="secondary">3 awaiting review</Badge></div>{[["Amina Rahman","Could you confirm the submission format for our report?","The report should be submitted as one PDF file."],["Daniel Chowdhury","Is the quiz open until Friday evening?","The quiz closes Friday at 5 pm."],["Nadia Islam","Can I send my draft for feedback?","Please share it during office hours."]].map(([name, message, reply]) => <div className="preview-message" key={name}><Avatar className="size-8"><AvatarFallback>{initials(name)}</AvatarFallback></Avatar><div><strong>{name} <Badge variant="outline">Review</Badge></strong><p>{message}</p><div className="preview-reply"><Sparkles size={13} />{reply}</div></div></div>)}</div></div></section><section className="landing-benefits" id="how-it-works">{[{ n: "01", title: "Grounded in your course", text: "Teach your assistant from the policies and materials you approve." }, { n: "02", title: "You stay in control", text: "Review every draft, or enable autopilot for trusted topics." }, { n: "03", title: "Know what happened", text: "See message history and delivery states in one place." }].map(i => <div key={i.n}><span>{i.n}</span><h3>{i.title}</h3><p>{i.text}</p></div>)}</section><section id="safety" className="landing-safety"><ShieldCheck size={22} /><div><strong>Built for careful communication</strong><p>Review mode is the default. Pausing a channel blocks sends. Uncertain outcomes stay visible for reconciliation.</p></div><Button variant="outline" asChild><Link to="/register">Try the workspace <ArrowRight size={15} /></Link></Button></section><footer className="landing-footer"><Link to="/" className="brand-lockup"><span className="brand-icon"><Sparkles size={15} /></span>office hours</Link><span>Built for Team Argon · Private instructor workspace</span></footer></div>
+  return <div className="landing-page"><a href="#main-content" className="skip-link">Skip to main content</a><header className="landing-nav"><Link to="/" className="brand-lockup"><span className="brand-icon"><Sparkles size={17} aria-hidden="true" /></span>office hours</Link><nav aria-label="Primary"><a href="#how-it-works">How it works</a><a href="#safety">Safety</a><Button variant="ghost" asChild><Link to="/login">Sign in</Link></Button><Button asChild><Link to="/register">Get started</Link></Button></nav></header><main id="main-content" tabIndex={-1}><section className="landing-hero"><div className="hero-copy"><Badge variant="secondary"><Sparkles size={13} aria-hidden="true" /> A calmer course inbox</Badge><h1>Give every student a thoughtful answer.<em> Keep your time, too.</em></h1><p>Office Hours helps instructors draft replies to common course questions, with review controls that keep you in charge.</p><div className="hero-actions"><Button size="lg" asChild><Link to="/register">Create your workspace <ArrowRight size={16} aria-hidden="true" /></Link></Button><Button size="lg" variant="outline" asChild><a href="#how-it-works">See how it works</a></Button></div><div className="hero-trust"><ShieldCheck size={15} aria-hidden="true" /> Review-first controls · Gmail and WhatsApp · Course-grounded replies</div></div><div className="hero-preview" aria-hidden="true"><div className="preview-window"><div className="preview-top"><span /><span /><span /><small>Review inbox</small></div><div className="preview-toolbar"><strong>Messages</strong><Badge variant="secondary">3 awaiting review</Badge></div>{[["Amina Rahman","Could you confirm the submission format for our report?","The report should be submitted as one PDF file."],["Daniel Chowdhury","Is the quiz open until Friday evening?","The quiz closes Friday at 5 pm."],["Nadia Islam","Can I send my draft for feedback?","Please share it during office hours."]].map(([name, message, reply]) => <div className="preview-message" key={name}><Avatar className="size-8"><AvatarFallback>{initials(name)}</AvatarFallback></Avatar><div><strong>{name} <Badge variant="outline">Review</Badge></strong><p>{message}</p><div className="preview-reply"><Sparkles size={13} />{reply}</div></div></div>)}</div></div></section><section className="landing-benefits" id="how-it-works">{[{ n: "01", title: "Grounded in your course", text: "Teach your assistant from the policies and materials you approve." }, { n: "02", title: "You stay in control", text: "Review every draft, or enable autopilot for trusted topics." }, { n: "03", title: "Know what happened", text: "See message history and delivery states in one place." }].map(i => <div key={i.n}><span>{i.n}</span><h3>{i.title}</h3><p>{i.text}</p></div>)}</section><section id="safety" className="landing-safety"><ShieldCheck size={22} aria-hidden="true" /><div><strong>Built for careful communication</strong><p>Review mode is the default. Pausing a channel blocks sends. Uncertain outcomes stay visible for reconciliation.</p></div><Button variant="outline" asChild><Link to="/register">Try the workspace <ArrowRight size={15} aria-hidden="true" /></Link></Button></section></main><footer className="landing-footer"><Link to="/" className="brand-lockup"><span className="brand-icon"><Sparkles size={15} aria-hidden="true" /></span>office hours</Link><span>Built for Team Argon · Private instructor workspace</span></footer></div>
 }
 
 function PackagesPage() {
@@ -400,32 +407,86 @@ function PackagesPage() {
 function CmsPage() {
   const [users, setUsers] = useState<Row[]>([])
   const [enabled, setEnabled] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [togglingMaster, setTogglingMaster] = useState(false)
+  const [confirmMaster, setConfirmMaster] = useState<boolean | null>(null)
+  const [busyUserId, setBusyUserId] = useState<number | null>(null)
+  const [confirmRevokeId, setConfirmRevokeId] = useState<number | null>(null)
   const load = useCallback(async () => {
+    setError(null)
     try {
       const [userData, master] = await Promise.all([api("/api/cms/users"), api("/api/cms/autopilot-master")])
       setUsers(userData.users || [])
       setEnabled(Boolean(master.enabled))
-    } catch (error) { toast.error((error as Error).message) }
+    } catch (err) {
+      const msg = (err as Error).message
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setLoading(false)
+    }
   }, [])
-  useEffect(() => { void Promise.resolve().then(load) }, [load])
+  useEffect(() => {
+    let active = true
+    Promise.all([api("/api/cms/users"), api("/api/cms/autopilot-master")])
+      .then(([userData, master]) => {
+        if (!active) return
+        setUsers(userData.users || [])
+        setEnabled(Boolean(master.enabled))
+      })
+      .catch(err => {
+        if (!active) return
+        const msg = (err as Error).message
+        setError(msg)
+        toast.error(msg)
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
   async function approve(user: Row) {
+    setBusyUserId(user.id)
+    setError(null)
     try {
       const endpoint = user.approved ? "revoke" : "approve"
       await api(`/api/cms/users/${user.id}/${endpoint}`, {})
-      toast.success(user.approved ? "Access revoked" : "Account approved")
+      toast.success(user.approved ? `Access revoked for ${user.email}` : `Account approved for ${user.email}`)
+      setConfirmRevokeId(null)
       await load()
-    } catch (error) { toast.error((error as Error).message) }
+    } catch (err) {
+      const msg = (err as Error).message
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setBusyUserId(null)
+    }
   }
   async function toggleMaster(value: boolean) {
+    setTogglingMaster(true)
+    setError(null)
     try {
       const result = await api("/api/cms/autopilot-master/toggle", { enabled: value })
       setEnabled(Boolean(result.enabled))
+      setConfirmMaster(null)
       toast.success(result.enabled ? "Global autopilot enabled" : "Global autopilot paused")
-    } catch (error) { toast.error((error as Error).message) }
+    } catch (err) {
+      const msg = (err as Error).message
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setTogglingMaster(false)
+    }
   }
-  return <div className="content-stack"><PageTitle eyebrow="WORKSPACE ADMINISTRATION" title="Admin console" description="Manage account approvals and the global autopilot safeguard." /><Card><CardHeader className="card-heading"><div><CardTitle>Global autopilot</CardTitle><CardDescription>When disabled, automated sending is paused across all channels.</CardDescription></div><div className="flex items-center gap-3"><Badge variant={enabled ? "default" : "secondary"}>{enabled ? "Enabled" : "Paused"}</Badge><Switch checked={enabled} onCheckedChange={toggleMaster} aria-label="Global autopilot" /></div></CardHeader></Card><Card><CardHeader><CardTitle>Accounts</CardTitle><CardDescription>Review access requests for this installation.</CardDescription></CardHeader><CardContent className="p-0">{users.map(user => <div className="admin-user-row" key={user.id}><Avatar className="size-9"><AvatarFallback>{initials(user.email)}</AvatarFallback></Avatar><div><strong>{user.name}</strong><span>{user.email}</span></div><Badge variant={user.approved ? "default" : "secondary"}>{user.approved ? "Approved" : "Pending"}</Badge><Button size="sm" variant={user.approved ? "outline" : "default"} disabled={user.role === "admin"} onClick={() => void approve(user)}>{user.approved ? "Revoke" : "Approve"}</Button></div>)}</CardContent></Card></div>
+  return <div className="content-stack"><PageTitle eyebrow="WORKSPACE ADMINISTRATION" title="Admin console" description="Manage account approvals and the global autopilot safeguard." actions={<Button variant="outline" onClick={() => void load()} disabled={loading}><RefreshCw size={15} aria-hidden="true" /> Refresh</Button>} />
+    {error && <div className="cms-alert cms-alert-error" role="alert"><span>{error}</span><Button size="sm" variant="outline" onClick={() => void load()}>Retry</Button></div>}
+    <Card><CardHeader className="card-heading"><div><CardTitle>Global autopilot</CardTitle><CardDescription>When paused, automated sending is blocked across all channels and accounts.</CardDescription></div><div className="cms-master-control"><Badge variant={enabled ? "default" : "secondary"}>{enabled ? "Enabled" : "Paused"}</Badge><Switch checked={enabled} disabled={togglingMaster || loading} onCheckedChange={value => setConfirmMaster(value)} aria-label="Toggle global autopilot" /></div></CardHeader>{confirmMaster !== null && <CardContent className="cms-confirm-bar" role="region" aria-label="Confirm global autopilot change"><span>{confirmMaster ? "Enable global autopilot across all eligible channels?" : "Pause global autopilot for all channels immediately?"}</span><div className="flex flex-wrap gap-2"><Button size="sm" variant={confirmMaster ? "default" : "destructive"} disabled={togglingMaster} onClick={() => void toggleMaster(confirmMaster)}>{togglingMaster ? "Updating…" : confirmMaster ? "Confirm enable" : "Confirm pause"}</Button><Button size="sm" variant="ghost" disabled={togglingMaster} onClick={() => setConfirmMaster(null)}>Cancel</Button></div></CardContent>}</Card>
+    <Card><CardHeader><CardTitle>Accounts</CardTitle><CardDescription>Review access requests and role assignments for this installation.</CardDescription></CardHeader><CardContent className="p-0">{loading ? <div className="p-5"><LoadingCard /></div> : users.length ? <div className="px-5">{users.map(user => {
+      const isBusy = busyUserId === user.id
+      const confirmingRevoke = confirmRevokeId === user.id
+      return <div className="admin-user-row" key={user.id}><Avatar className="size-9"><AvatarFallback>{initials(user.email)}</AvatarFallback></Avatar><div className="admin-user-copy"><strong>{user.name || "Unnamed account"}</strong><span>{user.email}</span></div><div className="admin-user-badges"><Badge variant="outline" className="capitalize">{user.role || "instructor"}</Badge><Badge variant={user.approved ? "default" : "secondary"}>{user.approved ? "Approved" : "Pending"}</Badge></div><div className="admin-user-actions">{confirmingRevoke ? <><Button size="sm" variant="destructive" disabled={isBusy} onClick={() => void approve(user)} aria-label={`Confirm revoke access for ${user.email}`}>{isBusy ? "Revoking…" : "Confirm revoke"}</Button><Button size="sm" variant="ghost" disabled={isBusy} onClick={() => setConfirmRevokeId(null)}>Cancel</Button></> : <Button size="sm" variant={user.approved ? "outline" : "default"} disabled={user.role === "admin" || isBusy} aria-label={`${user.approved ? "Revoke" : "Approve"} access for ${user.email}`} onClick={() => user.approved ? setConfirmRevokeId(user.id) : void approve(user)}>{isBusy ? "Updating…" : user.approved ? "Revoke" : "Approve"}</Button>}</div></div>
+    })}</div> : <Empty icon={<ShieldCheck size={20} />} title="No accounts found" detail="Registered instructor and administrator accounts will appear here." />}</CardContent></Card></div>
 }
-function PendingPage() { return <div className="pending-page"><div className="brand-icon"><Clock3 size={21} /></div><h1>Your account is under review</h1><p>An administrator will approve access to the instructor workspace. Your account and course information are private while you wait.</p><Button variant="outline" onClick={() => { localStorage.removeItem(TOKEN_KEY); window.location.href = "/login" }}>Sign out</Button></div> }
+function PendingPage() { return <main className="pending-page"><div className="brand-icon"><Clock3 size={21} aria-hidden="true" /></div><h1>Your account is under review</h1><p>An administrator will approve access to the instructor workspace. Your account and course information are private while you wait.</p><Button variant="outline" onClick={() => { localStorage.removeItem(TOKEN_KEY); window.location.href = "/login" }}>Sign out</Button></main> }
 function AppRoutes() {
   const path = window.location.pathname
   const publicPage = path === "/" || path === "/login" || path === "/register" || path === "/pending"
