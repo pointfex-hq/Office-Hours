@@ -347,6 +347,7 @@ class GmailWebhookTests(TestCase):
             "messaging.providers._http_post",
             return_value=(200, '{"id":"gmail-out-1"}'),
         ) as send:
+            self.account.dry_run = False  # Exercise the mocked Gmail request and inspect its headers.
             result = GmailApiAdapter(self.account).send_reply(
                 account=self.account,
                 conversation=inbound.conversation,
