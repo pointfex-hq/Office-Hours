@@ -69,6 +69,14 @@ function Shell({ children }: { children: ReactNode }) {
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const email = (window as AppWindow).APP_STATE?.user || getTokens().user?.email || "Instructor"
+  useEffect(() => {
+    if (!mobileOpen) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileOpen(false)
+    }
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [mobileOpen])
   const links = [
     { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
     { to: "/dashboard/inbox", label: "Review inbox", icon: Inbox },
@@ -79,28 +87,30 @@ function Shell({ children }: { children: ReactNode }) {
   if ((window as AppWindow).APP_STATE?.role === "admin" || getTokens().user?.role === "admin") {
     links.push({ to: "/cms", label: "Admin", icon: ShieldCheck })
   }
+  const currentLabel = links.find(x => x.to === location.pathname)?.label || (location.pathname === "/packages" ? "Plans & access" : "Office Hours")
   return <div className="app-frame">
-    <aside className={`app-sidebar ${mobileOpen ? "is-open" : ""}`}>
+    <a href="#main-content" className="skip-link">Skip to main content</a>
+    <aside id="app-sidebar" className={`app-sidebar ${mobileOpen ? "is-open" : ""}`} aria-label="Primary navigation">
       <Link to="/dashboard" className="brand-lockup" onClick={() => setMobileOpen(false)}>
         <span className="brand-icon"><Sparkles size={17} /></span>
         <span>office hours<span className="brand-caption">PERSONAL AI WORK CLONE</span></span>
       </Link>
-      <div className="workspace-switch"><div className="workspace-avatar">A</div><div><strong>Argon course</strong><small>Instructor workspace</small></div><ChevronDown size={15} /></div>
+      <div className="workspace-switch"><div className="workspace-avatar">A</div><div><strong>Argon course</strong><small>Instructor workspace</small></div><ChevronDown size={15} aria-hidden="true" /></div>
       <p className="nav-heading">WORKSPACE</p>
       <nav className="side-nav" aria-label="Workspace">
-        {links.map(({ to, label, icon: Icon }) => <Link key={to} to={to} onClick={() => setMobileOpen(false)} className={`side-link ${location.pathname === to ? "active" : ""}`}><Icon size={17} /><span>{label}</span>{label === "Review inbox" && <span className="nav-dot" />}</Link>)}
+        {links.map(({ to, label, icon: Icon }) => <Link key={to} to={to} onClick={() => setMobileOpen(false)} aria-current={location.pathname === to ? "page" : undefined} className={`side-link ${location.pathname === to ? "active" : ""}`}><Icon size={17} aria-hidden="true" /><span>{label}</span>{label === "Review inbox" && <span className="nav-dot" aria-hidden="true" />}</Link>)}
       </nav>
       <Separator className="my-5 bg-white/10" />
-      <div className="sidebar-note"><div className="flex items-center gap-2 text-xs font-semibold"><ShieldCheck size={15} />Private by design</div><p>Replies stay in review until you enable autopilot for a channel.</p><Link to="/dashboard/settings">Review safety settings <ArrowRight size={13} /></Link></div>
-      <div className="sidebar-bottom"><Link className="side-link" to="/packages"><BookOpen size={16} />Plans & access</Link><Link className="side-link" to="/dashboard/settings"><CircleHelp size={16} />Help & safety</Link></div>
-      <button className="profile-button" onClick={() => { localStorage.removeItem(TOKEN_KEY); window.location.href = "/login" }}>
-        <Avatar className="size-8"><AvatarFallback>{initials(email)}</AvatarFallback></Avatar><span className="profile-copy"><strong>{email.split("@")[0]}</strong><small>{email}</small></span><LogOut size={15} />
+      <div className="sidebar-note"><div className="flex items-center gap-2 text-xs font-semibold"><ShieldCheck size={15} aria-hidden="true" />Private by design</div><p>Replies stay in review until you enable autopilot for a channel.</p><Link to="/dashboard/settings" onClick={() => setMobileOpen(false)}>Review safety settings <ArrowRight size={13} aria-hidden="true" /></Link></div>
+      <div className="sidebar-bottom"><Link className={`side-link ${location.pathname === "/packages" ? "active" : ""}`} aria-current={location.pathname === "/packages" ? "page" : undefined} to="/packages" onClick={() => setMobileOpen(false)}><BookOpen size={16} aria-hidden="true" />Plans & access</Link><Link className="side-link" to="/dashboard/settings" onClick={() => setMobileOpen(false)}><CircleHelp size={16} aria-hidden="true" />Help & safety</Link></div>
+      <button type="button" className="profile-button" onClick={() => { localStorage.removeItem(TOKEN_KEY); window.location.href = "/login" }} aria-label={`Sign out ${email}`}>
+        <Avatar className="size-8"><AvatarFallback>{initials(email)}</AvatarFallback></Avatar><span className="profile-copy"><strong>{email.split("@")[0]}</strong><small>{email}</small></span><LogOut size={15} aria-hidden="true" />
       </button>
     </aside>
-    {mobileOpen && <button className="mobile-backdrop" aria-label="Close menu" onClick={() => setMobileOpen(false)} />}
+    {mobileOpen && <button type="button" className="mobile-backdrop" aria-label="Close navigation menu" onClick={() => setMobileOpen(false)} />}
     <div className="app-main">
-      <header className="topbar"><Button variant="ghost" size="icon" className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Toggle navigation"><Menu size={19} /></Button><div className="breadcrumbs"><span>Workspace</span><span>/</span><strong>{links.find(x => x.to === location.pathname)?.label || "Office Hours"}</strong></div><div className="topbar-actions"><div className="connection-indicator"><span />All systems operational</div><Button variant="outline" size="sm" asChild><Link to="/onboarding"><Plus size={15} /> Add connection</Link></Button></div></header>
-      <main className="page-content">{children}</main>
+      <header className="topbar"><Button variant="ghost" size="icon" className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)} aria-label={mobileOpen ? "Close navigation" : "Open navigation"} aria-expanded={mobileOpen} aria-controls="app-sidebar"><Menu size={19} /></Button><div className="breadcrumbs"><span>Workspace</span><span aria-hidden="true">/</span><strong>{currentLabel}</strong></div><div className="topbar-actions"><div className="connection-indicator"><span aria-hidden="true" />All systems operational</div><Button variant="outline" size="sm" asChild><Link to="/onboarding"><Plus size={15} aria-hidden="true" /> <span className="topbar-cta-label">Add connection</span></Link></Button></div></header>
+      <main id="main-content" tabIndex={-1} className="page-content">{children}</main>
       <footer className="app-footer"><span>Office Hours · Team Argon</span><span>Replies are reviewed or sent according to your channel settings.</span></footer>
     </div>
     <Toaster position="bottom-right" richColors />

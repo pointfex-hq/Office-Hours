@@ -48,104 +48,107 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/* ==========================================================================
+ * Office Hours Design System Tokens (WCAG 2.1 AA Contrast Audited)
+ * See docs/ui-contrast-audit.md for paired contrast ratios and usage rules.
+ * ========================================================================== */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --background: #f5f7fb;
+    --foreground: #152238;
+    --card: #ffffff;
+    --card-foreground: #152238;
+    --popover: #ffffff;
+    --popover-foreground: #152238;
+    --primary: #2849b8;
+    --primary-foreground: #ffffff;
+    --secondary: #edf1f8;
+    --secondary-foreground: #1f2e45;
+    --muted: #f1f4f8;
+    --muted-foreground: #4c5a6e;
+    --accent: #e9efff;
+    --accent-foreground: #1f388d;
+    --destructive: #b91c1c;
+    --destructive-foreground: #ffffff;
+    --success: #146c43;
+    --success-foreground: #ffffff;
+    --warning: #92400e;
+    --warning-foreground: #ffffff;
+    --link: #2342ad;
+    --disabled: #e7ecf3;
+    --disabled-foreground: #5c687a;
+    --border: #dfe5ef;
+    --input: #b8c4d6;
+    --ring: #2849b8;
+    --focus-ring: #2849b8;
+    --chart-1: #2849b8;
+    --chart-2: #146c43;
+    --chart-3: #4c5a6e;
+    --chart-4: #92400e;
+    --chart-5: #152238;
+    --radius: 0.7rem;
+    --sidebar: #172238;
+    --sidebar-foreground: #eef2fa;
+    --sidebar-primary: #3d5fd0;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #304a83;
+    --sidebar-accent-foreground: #ffffff;
+    --sidebar-border: #3a465e;
+    --sidebar-ring: #8ba8ff;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --background: #0f172a;
+    --foreground: #f1f5f9;
+    --card: #172238;
+    --card-foreground: #f1f5f9;
+    --popover: #172238;
+    --popover-foreground: #f1f5f9;
+    --primary: #7c9aff;
+    --primary-foreground: #0f172a;
+    --secondary: #1e293b;
+    --secondary-foreground: #f1f5f9;
+    --muted: #1e293b;
+    --muted-foreground: #cbd5e1;
+    --accent: #243352;
+    --accent-foreground: #f1f5f9;
+    --destructive: #f87171;
+    --destructive-foreground: #0f172a;
+    --success: #4ade80;
+    --success-foreground: #0f172a;
+    --warning: #fbbf24;
+    --warning-foreground: #0f172a;
+    --link: #93b0ff;
+    --disabled: #1e293b;
+    --disabled-foreground: #94a3b8;
+    --border: rgb(255 255 255 / 14%);
+    --input: rgb(255 255 255 / 22%);
+    --ring: #8ba8ff;
+    --focus-ring: #8ba8ff;
+    --chart-1: #7c9aff;
+    --chart-2: #4ade80;
+    --chart-3: #cbd5e1;
+    --chart-4: #fbbf24;
+    --chart-5: #f1f5f9;
+    --sidebar: #111827;
+    --sidebar-foreground: #f1f5f9;
+    --sidebar-primary: #7c9aff;
+    --sidebar-primary-foreground: #0f172a;
+    --sidebar-accent: #243352;
+    --sidebar-accent-foreground: #f1f5f9;
+    --sidebar-border: rgb(255 255 255 / 14%);
+    --sidebar-ring: #8ba8ff;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
-    }
+  }
   body {
     @apply bg-background text-foreground;
-    }
+  }
   html {
     @apply font-sans;
-    }
-}
-
-:root {
-  --background: #f5f7fb;
-  --foreground: #152238;
-  --card: #ffffff;
-  --card-foreground: #152238;
-  --primary: #2849b8;
-  --primary-foreground: #ffffff;
-  --secondary: #edf1f8;
-  --secondary-foreground: #29384f;
-  --muted: #f1f4f8;
-  --muted-foreground: #536174;
-  --accent: #e9efff;
-  --accent-foreground: #263f98;
-  --border: #dfe5ef;
-  --input: #cfd8e5;
-  --ring: #526dbd;
-  --radius: .7rem;
+  }
 }
 
 body { min-width: 320px; background: var(--background); color: var(--foreground); font-family: "Geist Variable", Geist, Inter, ui-sans-serif, system-ui, sans-serif; font-size: 15px; }
@@ -759,5 +762,184 @@ button { cursor: pointer; }
   .landing-footer { align-items: flex-start; flex-direction: column; padding-inline: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .metric-card:hover { transform: none; }
+}
+
+/* ==========================================================================
+ * Issue #32: Shared Accessibility, Typography Floor, Focus & 320px-1024px
+ * ========================================================================== */
+.app-frame, .app-main, .landing-page {
+  overflow-x: clip;
+}
+.page-content, .content-stack, .app-main {
+  min-width: 0;
+}
+
+/* Universal keyboard focus indicator across all interactive controls */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+[role="tab"]:focus-visible,
+[role="switch"]:focus-visible,
+[role="menuitem"]:focus-visible,
+.inbox-row:focus-visible,
+.message-row:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.app-sidebar a:focus-visible,
+.app-sidebar button:focus-visible {
+  outline: 2px solid var(--sidebar-ring);
+  outline-offset: 2px;
+}
+.skip-link:focus-visible {
+  top: 12px;
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+/* Readable typography floor (>= 12px metadata/helper, >= 14px body/controls) */
+.brand-caption,
+.nav-heading,
+.workspace-switch small,
+.sidebar-note p,
+.profile-copy small,
+.breadcrumbs,
+.app-footer,
+.eyebrow,
+.metric-top,
+.metric-note,
+.channel-info span,
+.mode-control,
+.pause-control,
+.activity-item span:not(.activity-bullet),
+.message-table-head,
+.message-main span,
+.message-main small,
+.message-channel,
+.message-date,
+.inbox-row-copy small,
+.inbox-row-meta,
+.inbox-row-meta [data-slot="badge"],
+.ai-heading span:not(.ai-spark),
+.ai-reason,
+.draft-options button,
+.history-head [role="tab"],
+.connection-safety,
+.connection-script,
+.package-card-content > div span,
+.source-row span,
+.admin-user-row span,
+.admin-user-row [data-slot="badge"],
+.auth-legal,
+.hero-trust,
+.preview-top small,
+.preview-toolbar [data-slot="badge"],
+.preview-message strong [data-slot="badge"],
+.preview-message p,
+.preview-reply,
+.landing-footer {
+  font-size: 12px;
+}
+
+.form-field input,
+.form-field textarea,
+.ui-select,
+.search-wrap input,
+.detail-message,
+.reply-preview,
+.reply-editor {
+  font-size: 14px;
+}
+.form-field input,
+.ui-select {
+  min-height: 40px;
+}
+.side-link {
+  min-height: 44px;
+  font-size: 14px;
+}
+.profile-button {
+  min-height: 48px;
+}
+.profile-copy strong,
+.profile-copy small,
+.workspace-switch strong,
+.workspace-switch small {
+  overflow-wrap: anywhere;
+}
+.breadcrumbs {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.breadcrumbs strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.topbar-actions {
+  flex-shrink: 0;
+}
+
+/* Responsive fixes: 1024px keeps pause control accessible; 320px has no clip */
+@media (max-width: 1050px) {
+  .channel-row {
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    row-gap: 10px;
+  }
+  .channel-row .mode-control,
+  .channel-row .pause-control {
+    display: flex;
+    grid-column: 2 / -1;
+    padding-left: 0;
+    border-left: 0;
+  }
+}
+
+@media (max-width: 780px) {
+  .app-sidebar {
+    width: min(280px, 85vw);
+  }
+  .mobile-menu {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .topbar-actions > a,
+  .topbar-actions > button {
+    min-height: 40px;
+  }
+  .app-footer {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    padding-inline: 12px;
+  }
+  .breadcrumbs {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .topbar-cta-label {
+    display: none;
+  }
+  .topbar-actions > a,
+  .topbar-actions > button {
+    min-width: 40px;
+    min-height: 40px;
+    padding-inline: 10px;
+  }
+  .landing-footer > span {
+    max-width: none;
+    text-align: left;
+  }
 }
