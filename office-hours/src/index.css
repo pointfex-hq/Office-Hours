@@ -761,3 +761,98 @@ button { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+/* Issue #35: Connections, AI behavior settings, and Plans pages */
+.inline-alert {
+  padding: 12px 14px;
+  border: 1px solid #dfe5ef;
+  border-radius: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.inline-alert-error {
+  border-color: #f3c6c6;
+  background: #fef2f2;
+  color: #991b1b;
+}
+.inline-alert-success {
+  border-color: #bde5d2;
+  background: #eefaf4;
+  color: #14532d;
+}
+.field-hint {
+  margin: 0;
+  color: #4c5a6e;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.connection-error {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border: 1px solid #f3c6c6;
+  border-radius: 8px;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.connection-script-wrap {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.connection-script-wrap strong {
+  color: #25354b;
+  font-size: 12px;
+}
+.connection-script {
+  max-width: 100%;
+  overflow-x: auto;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.connection-card-foot {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.source-row {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.source-row > div {
+  flex: 1 1 220px;
+}
+.packages-grid {
+  align-items: stretch;
+}
+.package-card {
+  display: flex;
+  flex-direction: column;
+}
+.package-card-active {
+  border-color: #2849b8;
+  box-shadow: 0 0 0 1px rgb(40 73 184 / 20%), 0 10px 24px rgb(21 34 56 / 6%);
+}
+.package-card-content {
+  flex: 1;
+  grid-template-rows: auto 1fr auto;
+}
+.package-price strong {
+  font-size: 18px;
+  color: #152238;
+}
+.package-card-content ul {
+  color: #35455b;
+  font-size: 13px;
+}
+.package-card-content li {
+  align-items: flex-start;
+  line-height: 1.5;
+}
+.package-card-content li svg {
+  margin-top: 3px;
+  flex: none;
+  color: #2849b8;
+}

@@ -278,7 +278,11 @@ function SettingsPage() {
   const [form, setForm] = useState<Row>({ persona: "", tone: "", knowledge_base_text: "", allowlist: { senders: [], topics: [] }, exception_rules: [] })
   const [sections, setSections] = useState<Row[]>([])
   const [sectionDraft, setSectionDraft] = useState({ topic: "", title: "", body: "" })
+  const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
+  const [savingSection, setSavingSection] = useState(false)
+  const [statusError, setStatusError] = useState<string | null>(null)
+  const [saveMessage, setSaveMessage] = useState<string | null>(null)
   const loadSections = useCallback(() => api("/api/sections").then(r => setSections(r.sections || [])).catch(e => toast.error(e.message)), [])
   useEffect(() => {
     let active = true
@@ -287,19 +291,52 @@ function SettingsPage() {
         if (!active) return
         setForm(behavior)
         setSections(knowledge.sections || [])
+        setStatusError(null)
       })
-      .catch(e => toast.error(e.message))
+      .catch(e => {
+        if (!active) return
+        setStatusError(e.message)
+        toast.error(e.message)
+      })
+      .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
-  async function save() { setSaving(true); try { await api("/api/ai-behavior/save", form); toast.success("AI behavior saved") } catch (e) { toast.error((e as Error).message) } finally { setSaving(false) } }
+  async function save() {
+    setSaving(true)
+    setSaveMessage(null)
+    setStatusError(null)
+    try {
+      await api("/api/ai-behavior/save", form)
+      setSaveMessage("AI behavior settings saved.")
+      toast.success("AI behavior saved")
+    } catch (e) {
+      const msg = (e as Error).message
+      setStatusError(msg)
+      toast.error(msg)
+    } finally { setSaving(false) }
+  }
   async function addSection(event: FormEvent) {
     event.preventDefault()
+    if (!sectionDraft.title.trim() || !sectionDraft.topic.trim() || !sectionDraft.body.trim()) {
+      setStatusError("Please complete the source title, topic, and approved guidance before saving.")
+      return
+    }
+    setSavingSection(true)
+    setStatusError(null)
     try {
-      await api("/api/sections/save", sectionDraft)
+      await api("/api/sections/save", {
+        title: sectionDraft.title.trim(),
+        topic: sectionDraft.topic.trim(),
+        body: sectionDraft.body.trim(),
+      })
       toast.success("Course source added as a draft")
       setSectionDraft({ topic: "", title: "", body: "" })
       await loadSections()
-    } catch (e) { toast.error((e as Error).message) }
+    } catch (e) {
+      const msg = (e as Error).message
+      setStatusError(msg)
+      toast.error(msg)
+    } finally { setSavingSection(false) }
   }
   async function publishSection(section: Row) {
     try {
@@ -308,30 +345,76 @@ function SettingsPage() {
       await loadSections()
     } catch (e) { toast.error((e as Error).message) }
   }
-  return <div className="content-stack"><PageTitle eyebrow="MAKE EVERY REPLY SOUND LIKE YOU" title="AI behavior" description="Tune your assistant's voice and what it can use to answer course questions." actions={<Button onClick={() => void save()} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>} /><div className="settings-layout"><div className="settings-main"><Card><CardHeader><CardTitle>Writing style</CardTitle><CardDescription>Set the default voice used for suggested replies.</CardDescription></CardHeader><CardContent className="form-stack"><div className="form-field"><Label htmlFor="persona">Assistant persona</Label><Textarea id="persona" rows={4} value={form.persona} onChange={e => setForm({ ...form, persona: e.target.value })} placeholder="A clear, helpful course instructor…" /></div><div className="form-field"><Label htmlFor="tone">Tone</Label><Input id="tone" value={form.tone} onChange={e => setForm({ ...form, tone: e.target.value })} placeholder="Warm, concise, and professional" /></div></CardContent></Card><Card><CardHeader><CardTitle>Course knowledge</CardTitle><CardDescription>Approved course guidance used to ground answers.</CardDescription></CardHeader><CardContent><Textarea rows={9} value={form.knowledge_base_text} onChange={e => setForm({ ...form, knowledge_base_text: e.target.value })} placeholder="Add approved course information and policies…" /></CardContent></Card><Card><CardHeader><CardTitle>Published course sources</CardTitle><CardDescription>Only published sources are used as approved evidence. Keep a versioned record of course rules.</CardDescription></CardHeader><CardContent className="source-list">{sections.map(section => <div className="source-row" key={section.id}><div><strong>{section.title}</strong><span>{section.topic} · {section.state}</span><p>{section.body}</p></div><Button size="sm" variant={section.state === "published" ? "outline" : "secondary"} onClick={() => void publishSection(section)}>{section.state === "published" ? "Retire" : "Publish"}</Button></div>)}<form className="source-form" onSubmit={addSection}><div className="form-field"><Label htmlFor="source-title">Add course source</Label><Input id="source-title" required value={sectionDraft.title} onChange={e => setSectionDraft({ ...sectionDraft, title: e.target.value })} placeholder="Source title" /></div><div className="form-field"><Label htmlFor="source-topic">Topic</Label><Input id="source-topic" required value={sectionDraft.topic} onChange={e => setSectionDraft({ ...sectionDraft, topic: e.target.value })} placeholder="deadline, format…" /></div><div className="form-field"><Label htmlFor="source-body">Approved guidance</Label><Textarea required rows={3} value={sectionDraft.body} onChange={e => setSectionDraft({ ...sectionDraft, body: e.target.value })} placeholder="What should the assistant rely on?" /></div><Button type="submit"><Plus size={14} /> Save source draft</Button></form></CardContent></Card><Card><CardHeader><CardTitle>Allowed senders & topics</CardTitle><CardDescription>Autopilot only sends when the message is within these rules.</CardDescription></CardHeader><CardContent className="form-stack"><div className="form-field"><Label>Sender allowlist (one per line)</Label><Textarea rows={3} value={(form.allowlist?.senders || []).join("\n")} onChange={e => setForm({ ...form, allowlist: { ...form.allowlist, senders: e.target.value.split("\n").map((x: string) => x.trim()).filter(Boolean) } })} placeholder="student@example.edu" /></div><div className="form-field"><Label>Topic allowlist (one per line)</Label><Textarea rows={3} value={(form.allowlist?.topics || []).join("\n")} onChange={e => setForm({ ...form, allowlist: { ...form.allowlist, topics: e.target.value.split("\n").map((x: string) => x.trim()).filter(Boolean) } })} placeholder="assignments, deadlines" /></div></CardContent></Card></div><aside className="settings-aside"><Card><CardHeader><div className="settings-icon"><ShieldCheck size={18} /></div><CardTitle>Safety first</CardTitle><CardDescription>Autopilot follows per-channel controls and approved rules. When uncertain, it holds the message for review.</CardDescription></CardHeader><CardContent><Badge variant="secondary">Fail-safe defaults enabled</Badge></CardContent></Card><Card><CardHeader><CardTitle>Current model</CardTitle><CardDescription>{form.ai_provider || "Loading provider…"}</CardDescription></CardHeader><CardContent><span className="model-label">{form.ai_model || "Configured by your administrator"}</span></CardContent></Card></aside></div></div>
+  return <div className="content-stack"><PageTitle eyebrow="MAKE EVERY REPLY SOUND LIKE YOU" title="AI behavior" description="Tune your assistant's voice and what it can use to answer course questions." actions={<Button onClick={() => void save()} disabled={saving || loading}>{saving ? "Saving…" : "Save changes"}</Button>} />
+    {statusError && <div className="inline-alert inline-alert-error" role="alert">{statusError}</div>}
+    {saveMessage && <div className="inline-alert inline-alert-success" role="status">{saveMessage}</div>}
+    <div className="settings-layout"><div className="settings-main">
+      {loading ? <><LoadingCard /><LoadingCard /></> : <>
+      <Card><CardHeader><CardTitle>Writing style</CardTitle><CardDescription>Set the default voice used for suggested replies.</CardDescription></CardHeader><CardContent className="form-stack"><div className="form-field"><Label htmlFor="persona">Assistant persona</Label><Textarea id="persona" rows={4} value={form.persona || ""} onChange={e => setForm({ ...form, persona: e.target.value })} placeholder="A clear, helpful course instructor…" /><p className="field-hint">Describe how the assistant should introduce itself and frame answers.</p></div><div className="form-field"><Label htmlFor="tone">Tone</Label><Input id="tone" value={form.tone || ""} onChange={e => setForm({ ...form, tone: e.target.value })} placeholder="Warm, concise, and professional" /><p className="field-hint">Used as the default style unless you rephrase a draft in the inbox.</p></div></CardContent></Card>
+      <Card><CardHeader><CardTitle>Course knowledge</CardTitle><CardDescription>Approved course guidance used to ground answers.</CardDescription></CardHeader><CardContent className="form-stack"><div className="form-field"><Label htmlFor="knowledge-base">Approved course notes</Label><Textarea id="knowledge-base" rows={9} value={form.knowledge_base_text || ""} onChange={e => setForm({ ...form, knowledge_base_text: e.target.value })} placeholder="Add approved course information and policies…" /><p className="field-hint">Keep policies concise and factual; unverified claims are held for review.</p></div></CardContent></Card>
+      <Card><CardHeader><CardTitle>Published course sources</CardTitle><CardDescription>Only published sources are used as approved evidence. Keep a versioned record of course rules.</CardDescription></CardHeader><CardContent className="source-list">{sections.length ? sections.map(section => <div className="source-row" key={section.id}><div><strong>{section.title}</strong><span>{section.topic} · {section.state}</span><p>{section.body}</p></div><Button size="sm" variant={section.state === "published" ? "outline" : "secondary"} onClick={() => void publishSection(section)}>{section.state === "published" ? "Retire" : "Publish"}</Button></div>) : <Empty icon={<BookOpen size={18} />} title="No course sources yet" detail="Add a syllabus section or policy draft below, then publish it when ready." />}<form className="source-form" onSubmit={addSection}><div className="form-field"><Label htmlFor="source-title">Add course source</Label><Input id="source-title" required value={sectionDraft.title} onChange={e => setSectionDraft({ ...sectionDraft, title: e.target.value })} placeholder="Source title" /></div><div className="form-field"><Label htmlFor="source-topic">Topic</Label><Input id="source-topic" required value={sectionDraft.topic} onChange={e => setSectionDraft({ ...sectionDraft, topic: e.target.value })} placeholder="deadline, format…" /></div><div className="form-field"><Label htmlFor="source-body">Approved guidance</Label><Textarea id="source-body" required rows={3} value={sectionDraft.body} onChange={e => setSectionDraft({ ...sectionDraft, body: e.target.value })} placeholder="What should the assistant rely on?" /></div><Button type="submit" disabled={savingSection}><Plus size={14} /> {savingSection ? "Saving draft…" : "Save source draft"}</Button></form></CardContent></Card>
+      <Card><CardHeader><CardTitle>Allowed senders & topics</CardTitle><CardDescription>Autopilot only sends when the message matches these rules and the channel is active.</CardDescription></CardHeader><CardContent className="form-stack"><div className="form-field"><Label htmlFor="sender-allowlist">Sender allowlist (one per line)</Label><Textarea id="sender-allowlist" rows={3} value={(form.allowlist?.senders || []).join("\n")} onChange={e => setForm({ ...form, allowlist: { ...form.allowlist, senders: e.target.value.split("\n").map((x: string) => x.trim()).filter(Boolean) } })} placeholder="student@example.edu" /><p className="field-hint">Leave blank to hold all senders for manual review.</p></div><div className="form-field"><Label htmlFor="topic-allowlist">Topic allowlist (one per line)</Label><Textarea id="topic-allowlist" rows={3} value={(form.allowlist?.topics || []).join("\n")} onChange={e => setForm({ ...form, allowlist: { ...form.allowlist, topics: e.target.value.split("\n").map((x: string) => x.trim()).filter(Boolean) } })} placeholder="assignments, deadlines" /><p className="field-hint">Messages outside these topics stay in your Review inbox.</p></div></CardContent></Card>
+      </>}
+    </div><aside className="settings-aside"><Card><CardHeader><div className="settings-icon"><ShieldCheck size={18} /></div><CardTitle>Safety first</CardTitle><CardDescription>Autopilot follows per-channel controls, allowlists, and approved sources. When uncertain, it holds the message for review.</CardDescription></CardHeader><CardContent className="space-y-2"><Badge variant="secondary">Fail-safe defaults enabled</Badge><p className="field-hint">Global admin pause or per-channel pause always overrides autopilot.</p></CardContent></Card><Card><CardHeader><CardTitle>Current model</CardTitle><CardDescription>{loading ? "Loading provider…" : (form.ai_provider || "Configured by workspace")}</CardDescription></CardHeader><CardContent><span className="model-label">{loading ? "Loading…" : (form.ai_model || "Configured by your administrator")}</span></CardContent></Card></aside></div></div>
 }
 
 function ConnectionsPage() {
   const [connections, setConnections] = useState<Row[]>([])
+  const [loading, setLoading] = useState(true)
   const [channel, setChannel] = useState("gmail")
   const [account, setAccount] = useState("")
   const [credentials, setCredentials] = useState<Row>({})
   const [script, setScript] = useState<Row | null>(null)
   const [saving, setSaving] = useState(false)
+  const [testingId, setTestingId] = useState<number | null>(null)
+  const [connectionFeedback, setConnectionFeedback] = useState<{ kind: "error" | "success"; message: string } | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
-  const load = useCallback(() => api("/api/connections").then(r => setConnections(r.connections || [])).catch(e => toast.error(e.message)), [])
-  useEffect(() => { void load() }, [load])
+  const load = useCallback(async () => {
+    try {
+      const r = await api("/api/connections")
+      setConnections(r.connections || [])
+    } catch (e) {
+      const msg = (e as Error).message
+      setConnectionFeedback({ kind: "error", message: msg })
+      toast.error(msg)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+  useEffect(() => {
+    let active = true
+    api("/api/connections")
+      .then(r => {
+        if (!active) return
+        setConnections(r.connections || [])
+      })
+      .catch(e => {
+        if (!active) return
+        const msg = (e as Error).message
+        setConnectionFeedback({ kind: "error", message: msg })
+        toast.error(msg)
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
   async function connect() {
     setSaving(true)
+    setConnectionFeedback(null)
     try {
-      const result = await api("/api/connections/create", { channel, account_id: account, credentials })
+      const result = await api("/api/connections/create", { channel, account_id: account.trim(), credentials })
+      const msg = editingId ? "Connection credentials replaced. Run Test connection to verify." : "Credentials encrypted and saved. Run Test connection to verify."
+      setConnectionFeedback({ kind: "success", message: msg })
       toast.success(editingId ? "Connection credentials updated securely" : "Credentials saved securely")
       setScript(result.automation_script || null)
       setCredentials({})
       setEditingId(null)
       await load()
     }
-    catch (e) { toast.error((e as Error).message) } finally { setSaving(false) }
+    catch (e) {
+      const msg = (e as Error).message
+      setConnectionFeedback({ kind: "error", message: msg })
+      toast.error(msg)
+    } finally { setSaving(false) }
   }
   function startUpdate(connection: Row) {
     setEditingId(connection.id)
@@ -339,6 +422,7 @@ function ConnectionsPage() {
     setAccount(connection.account_id)
     setCredentials({})
     setScript(null)
+    setConnectionFeedback(null)
     requestAnimationFrame(() => {
       document.getElementById("connection-form")?.scrollIntoView({ behavior: "smooth", block: "start" })
     })
@@ -348,10 +432,26 @@ function ConnectionsPage() {
     setCredentials({})
     setScript(null)
     setAccount("")
+    setConnectionFeedback(null)
   }
   async function testConnection(id: number) {
-    try { const result = await api(`/api/connections/${id}/test`, {}); toast.success(result.detail || "Credentials checked"); await load() }
-    catch (e) { toast.error((e as Error).message); await load() }
+    setTestingId(id)
+    setConnectionFeedback(null)
+    try {
+      const result = await api(`/api/connections/${id}/test`, {})
+      const msg = result.detail || "Credentials verified"
+      setConnectionFeedback({ kind: "success", message: msg })
+      toast.success(msg)
+      await load()
+    }
+    catch (e) {
+      const msg = (e as Error).message
+      setConnectionFeedback({ kind: "error", message: msg })
+      toast.error(msg)
+      await load()
+    } finally {
+      setTestingId(null)
+    }
   }
   async function setPollInterval(id: number, interval: number) {
     try {
@@ -365,9 +465,11 @@ function ConnectionsPage() {
     }
   }
   const fields = channel === "gmail"
-    ? [["client_id", "OAuth client ID", "text"], ["client_secret", "OAuth client secret", "password"], ["refresh_token", "Refresh token", "password"]]
-    : [["access_token", "Permanent access token", "password"], ["verify_token", "Webhook verify token", "password"], ["app_secret", "Meta app secret", "password"]]
-  return <div className="content-stack"><PageTitle eyebrow="BRING YOUR CHANNELS TOGETHER" title="Connections" description="Connect Gmail or WhatsApp, then test credentials before enabling replies." /><div className="connections-grid">{connections.map(c => <Card key={c.id}><CardHeader><div className="connection-card-head"><span className={`channel-icon ${c.channel}`}>{c.channel === "gmail" ? <Mail size={18} /> : <MessageCircle size={18} />}</span><Badge variant={stateTone(c.connection_status)}>{c.connection_status}</Badge></div><CardTitle>{c.channel === "gmail" ? "Gmail" : "WhatsApp Business"}</CardTitle><CardDescription>{c.account_id}</CardDescription>{c.channel === "gmail" && <div className="poll-interval-control"><Label htmlFor={`poll-interval-${c.id}`}>Check inbox every</Label><select id={`poll-interval-${c.id}`} className="ui-select" value={c.poll_interval_seconds || 15} onChange={event => void setPollInterval(c.id, Number(event.target.value))}><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={120}>2 minutes</option><option value={300}>5 minutes</option></select><span>New mail is drafted and enters your selected Review or Autopilot flow.</span></div>}</CardHeader><CardContent className="connection-card-foot"><span>Reply mode <strong>{c.mode === "auto_send" ? "Autopilot" : "Review"}</strong></span><div className="flex flex-wrap items-center justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => startUpdate(c)}>Update credentials</Button><Button size="sm" variant="outline" onClick={() => void testConnection(c.id)}>Test connection</Button></div></CardContent></Card>)}<Card className="add-connection-card" id="connection-form"><CardHeader><CardTitle><Plus size={18} /> {editingId !== null ? `Update ${channel === "gmail" ? "Gmail" : "WhatsApp"} credentials` : connections.length ? "Add or update connection" : "Connect your first channel"}</CardTitle><CardDescription>{editingId !== null ? "Enter replacement credentials for this connection. Existing secrets are never shown; saving replaces them and resets the connection to pending until you test it." : "Credentials are encrypted at rest and never shown again. Use authorized sandbox credentials during setup."}</CardDescription></CardHeader><CardContent className="form-stack">{editingId !== null && <div className="connection-edit-banner"><div><strong>Updating {channel === "gmail" ? "Gmail" : "WhatsApp"} · {account}</strong><span>All credential fields are required. Your stored values cannot be displayed.</span></div><Button type="button" size="sm" variant="ghost" onClick={cancelUpdate}>Cancel</Button></div>}<div className="form-field"><Label htmlFor="channel">Channel</Label><select id="channel" className="ui-select" value={channel} disabled={editingId !== null} onChange={e => { setChannel(e.target.value); setCredentials({}) }}><option value="gmail">Gmail</option><option value="whatsapp">WhatsApp Business</option></select></div><div className="form-field"><Label htmlFor="account-ref">{channel === "gmail" ? "Authorized email address" : "Phone Number ID"}</Label><Input id="account-ref" value={account} disabled={editingId !== null} onChange={e => setAccount(e.target.value)} placeholder={channel === "gmail" ? "instructor@example.edu" : "Meta Phone Number ID"} /></div>{fields.map(([key, label, type]) => <div className="form-field" key={key}><Label htmlFor={key}>{label}</Label><Input id={key} type={type} autoComplete="new-password" value={credentials[key] || ""} onChange={e => setCredentials({ ...credentials, [key]: e.target.value })} /></div>)}<Button disabled={!account.trim() || saving || fields.some(([key]) => !credentials[key])} onClick={() => void connect()}>{saving ? "Encrypting and saving…" : editingId !== null ? "Update credentials" : "Save credentials"} <ArrowRight size={15} /></Button>{script && <pre className="connection-script">{JSON.stringify(script, null, 2)}</pre>}<p className="connection-safety"><ShieldCheck size={14} /> Provider credentials are encrypted at rest. Delivery stays in DRY_RUN until DevOps enables live sending.</p></CardContent></Card></div></div>
+    ? [["client_id", "OAuth client ID", "password", "Stored encrypted; never displayed after saving."], ["client_secret", "OAuth client secret", "password", "From your Google Cloud OAuth client."], ["refresh_token", "Refresh token", "password", "Authorized offline refresh token for this mailbox."]]
+    : [["access_token", "Permanent access token", "password", "Meta WhatsApp Cloud API token (stored encrypted)."], ["verify_token", "Webhook verify token", "password", "Shared secret used to verify incoming webhooks."], ["app_secret", "Meta app secret", "password", "Used to validate webhook request signatures."]]
+  return <div className="content-stack"><PageTitle eyebrow="BRING YOUR CHANNELS TOGETHER" title="Connections" description="Connect Gmail or WhatsApp, then test credentials before enabling replies." />
+    {connectionFeedback && <div className={`inline-alert ${connectionFeedback.kind === "error" ? "inline-alert-error" : "inline-alert-success"}`} role={connectionFeedback.kind === "error" ? "alert" : "status"}>{connectionFeedback.message}</div>}
+    <div className="connections-grid">{loading ? <><LoadingCard /><LoadingCard /></> : connections.map(c => <Card key={c.id}><CardHeader><div className="connection-card-head"><span className={`channel-icon ${c.channel}`}>{c.channel === "gmail" ? <Mail size={18} /> : <MessageCircle size={18} />}</span><Badge variant={stateTone(c.connection_status)}>{c.connection_status}</Badge></div><CardTitle>{c.channel === "gmail" ? "Gmail" : "WhatsApp Business"}</CardTitle><CardDescription className="break-all">{c.account_id}</CardDescription>{c.last_error && <p className="connection-error" role="alert">{c.last_error}</p>}{c.channel === "gmail" && <div className="poll-interval-control"><Label htmlFor={`poll-interval-${c.id}`}>Check inbox every</Label><select id={`poll-interval-${c.id}`} className="ui-select" value={c.poll_interval_seconds || 15} onChange={event => void setPollInterval(c.id, Number(event.target.value))}><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={120}>2 minutes</option><option value={300}>5 minutes</option></select><span>New mail is drafted and enters your selected Review or Autopilot flow.</span></div>}</CardHeader><CardContent className="connection-card-foot"><span>Reply mode <strong>{c.mode === "auto_send" ? "Autopilot" : "Review"}</strong></span><div className="flex flex-wrap items-center justify-end gap-2"><Button size="sm" variant="ghost" onClick={() => startUpdate(c)}>Update credentials</Button><Button size="sm" variant="outline" disabled={testingId === c.id} onClick={() => void testConnection(c.id)}>{testingId === c.id ? "Testing…" : "Test connection"}</Button></div></CardContent></Card>)}<Card className="add-connection-card" id="connection-form"><CardHeader><CardTitle><Plus size={18} /> {editingId !== null ? `Update ${channel === "gmail" ? "Gmail" : "WhatsApp"} credentials` : connections.length ? "Add or update connection" : "Connect your first channel"}</CardTitle><CardDescription>{editingId !== null ? "Enter replacement credentials for this connection. Existing secrets are never shown; saving replaces them and resets the connection to pending until you test it." : "Credentials are encrypted at rest and never shown again. Use authorized sandbox credentials during setup."}</CardDescription></CardHeader><CardContent className="form-stack">{editingId !== null && <div className="connection-edit-banner"><div><strong>Updating {channel === "gmail" ? "Gmail" : "WhatsApp"} · {account}</strong><span>All credential fields are required. Your stored values cannot be displayed.</span></div><Button type="button" size="sm" variant="ghost" onClick={cancelUpdate}>Cancel</Button></div>}<div className="form-field"><Label htmlFor="channel">Channel</Label><select id="channel" className="ui-select" value={channel} disabled={editingId !== null} onChange={e => { setChannel(e.target.value); setCredentials({}) }}><option value="gmail">Gmail</option><option value="whatsapp">WhatsApp Business</option></select></div><div className="form-field"><Label htmlFor="account-ref">{channel === "gmail" ? "Authorized email address" : "Phone Number ID"}</Label><Input id="account-ref" value={account} disabled={editingId !== null} onChange={e => setAccount(e.target.value)} placeholder={channel === "gmail" ? "instructor@example.edu" : "Meta Phone Number ID"} /><p className="field-hint">{channel === "gmail" ? "Must match the mailbox authorized by your OAuth refresh token." : "Found in Meta App Dashboard under WhatsApp → API Setup."}</p></div>{fields.map(([key, label, type, hint]) => <div className="form-field" key={key}><Label htmlFor={key}>{label}</Label><Input id={key} type={type} autoComplete="new-password" value={credentials[key] || ""} onChange={e => setCredentials({ ...credentials, [key]: e.target.value })} /><p className="field-hint">{hint}</p></div>)}<Button disabled={!account.trim() || saving || fields.some(([key]) => !credentials[key])} onClick={() => void connect()}>{saving ? "Encrypting and saving…" : editingId !== null ? "Update credentials" : "Save credentials"} <ArrowRight size={15} /></Button>{script && <div className="connection-script-wrap"><strong>Setup & webhook reference</strong><pre className="connection-script">{JSON.stringify(script, null, 2)}</pre></div>}<p className="connection-safety"><ShieldCheck size={14} /> Provider credentials are encrypted at rest and never exposed in browser state. Delivery stays in DRY_RUN until DevOps enables live sending.</p></CardContent></Card></div></div>
 }
 
 function AuthPage({ register = false }: { register?: boolean }) {
@@ -394,8 +496,51 @@ function PublicLanding() {
 
 function PackagesPage() {
   const [packages, setPackages] = useState<Row[]>([])
-  useEffect(() => { api("/api/packages").then(r => setPackages(r.packages || [])).catch(e => toast.error(e.message)) }, [])
-  return <div className="content-stack"><PageTitle eyebrow="YOUR WORKSPACE ACCESS" title="Plans & access" description="Your available workspace packages and channel limits." /><div className="connections-grid">{packages.map(p => <Card key={p.code}><CardHeader><CardTitle>{p.name}</CardTitle><CardDescription>{p.tagline}</CardDescription></CardHeader><CardContent className="package-card-content"><div><strong>{p.price_label || "Pilot access"}</strong><span>{p.channel_limit ? `${p.channel_limit} channel connections` : "Flexible channel connections"}</span></div><ul>{(p.features || []).map((feature: string) => <li key={feature}><Check size={13} />{feature}</li>)}</ul><Button onClick={() => api("/api/packages/activate", { code: p.code }).then(() => toast.success("Package activated")).catch(e => toast.error(e.message))}>Choose package <ArrowRight size={15} /></Button></CardContent></Card>)}</div></div>
+  const [loading, setLoading] = useState(true)
+  const [activatingCode, setActivatingCode] = useState<string | null>(null)
+  const [activeCode, setActiveCode] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  useEffect(() => {
+    let active = true
+    api("/api/packages")
+      .then(r => {
+        if (!active) return
+        const list = r.packages || []
+        setPackages(list)
+        const current = list.find((item: Row) => item.is_active || item.active)
+        if (current) setActiveCode(current.code)
+      })
+      .catch(e => {
+        if (!active) return
+        setError(e.message)
+        toast.error(e.message)
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+  async function activate(code: string) {
+    setActivatingCode(code)
+    setError(null)
+    try {
+      await api("/api/packages/activate", { code })
+      setActiveCode(code)
+      toast.success("Package activated")
+    } catch (e) {
+      const msg = (e as Error).message
+      setError(msg)
+      toast.error(msg)
+    } finally {
+      setActivatingCode(null)
+    }
+  }
+  return <div className="content-stack"><PageTitle eyebrow="YOUR WORKSPACE ACCESS" title="Plans & access" description="Your available workspace packages and channel limits." />
+    {error && <div className="inline-alert inline-alert-error" role="alert">{error}</div>}
+    {loading ? <div className="connections-grid"><LoadingCard /><LoadingCard /></div> : packages.length ? <div className="connections-grid packages-grid">{packages.map(p => {
+      const isActive = activeCode === p.code || Boolean(p.is_active || p.active)
+      const isBusy = activatingCode === p.code
+      return <Card key={p.code} className={`package-card ${isActive ? "package-card-active" : ""}`}><CardHeader><div className="connection-card-head"><CardTitle>{p.name}</CardTitle>{isActive && <Badge variant="default">Active</Badge>}</div><CardDescription>{p.tagline}</CardDescription></CardHeader><CardContent className="package-card-content"><div className="package-price"><strong>{p.price_label || "Pilot access"}</strong><span>{p.channel_limit ? `${p.channel_limit} channel connections` : "Flexible channel connections"}</span></div><ul>{(p.features || []).map((feature: string) => <li key={feature}><Check size={14} aria-hidden="true" /><span>{feature}</span></li>)}</ul><Button variant={isActive ? "outline" : "default"} disabled={isBusy} onClick={() => void activate(p.code)}>{isBusy ? "Activating…" : isActive ? "Current package" : "Choose package"} <ArrowRight size={15} /></Button></CardContent></Card>
+    })}</div> : <Empty icon={<BookOpen size={20} />} title="No packages available" detail="Workspace plans configured by your administrator will appear here." />}
+  </div>
 }
 function CmsPage() {
   const [users, setUsers] = useState<Row[]>([])
